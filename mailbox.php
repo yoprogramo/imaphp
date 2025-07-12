@@ -79,6 +79,21 @@ try {
         } catch (Exception $e) {
             $error = 'Error al eliminar mensaje: ' . $e->getMessage();
         }
+    } elseif ($accion === 'move' && isset($_POST['message_id']) && isset($_POST['target_folder'])) {
+        error_log('Moving message: ' . $_POST['message_id'] . ' to folder: ' . $_POST['target_folder']);
+        try {
+            $messageId = intval($_POST['message_id']);
+            $targetFolder = $_POST['target_folder'];
+            $imapClient->selectFolder($currentFolder);
+            
+            // Debug: Verificar información del mensaje antes de moverlo
+            $messageInfo = $imapClient->getMessageInfo($messageId);
+            
+            $imapClient->moveMessage($messageId, $targetFolder);
+            $success = 'Mensaje "' . htmlspecialchars($messageInfo['subject']) . '" movido a "' . htmlspecialchars($targetFolder) . '" correctamente.';
+        } catch (Exception $e) {
+            $error = 'Error al mover mensaje: ' . $e->getMessage();
+        }
     }
     
     // Obtener mensajes
@@ -136,6 +151,7 @@ try {
         <div class="main-layout">
             <aside class="sidebar">
                 <a href="compose.php" class="btn compose-btn">✉ Redactar</a>
+                <a href="folders.php" class="btn" style="margin-bottom: 10px;">📁 Gestionar Carpetas</a>
                 
                 <h3>Carpetas</h3>
                 <ul class="folder-list">
@@ -244,6 +260,21 @@ try {
                                                         title="Eliminar mensaje">
                                                     🗑 Eliminar
                                                 </button>
+                                            </form>
+
+                                            <form method="POST" class="inline-form">
+                                                <input type="hidden" name="action" value="move">
+                                                <input type="hidden" name="message_id" value="<?php echo $message['id']; ?>">
+                                                <select name="target_folder" class="folder-select" 
+                                                        onchange="this.form.submit()">
+                                                    <option value="">Mover a...</option>
+                                                    <?php foreach ($folders as $folderOption): ?>
+                                                        <option value="<?php echo htmlspecialchars($folderOption); ?>" 
+                                                                <?php echo $folderOption === $currentFolder ? 'disabled' : ''; ?>>
+                                                            <?php echo htmlspecialchars($folderOption); ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
                                             </form>
                                         </div>
                                     </td>

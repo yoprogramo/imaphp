@@ -27,6 +27,11 @@ try {
         $imapClient->deleteMessage($messageId);
         header('Location: mailbox.php?folder=' . urlencode($currentFolder));
         exit;
+    } elseif ($_POST['action'] ?? '' === 'move' && isset($_POST['target_folder'])) {
+        $targetFolder = $_POST['target_folder'];
+        $imapClient->moveMessage($messageId, $targetFolder);
+        header('Location: mailbox.php?folder=' . urlencode($targetFolder));
+        exit;
     } elseif ($_POST['action'] ?? '' === 'mark_read') {
         $imapClient->markAsRead($messageId);
         $success = 'Mensaje marcado como leído.';
@@ -35,11 +40,15 @@ try {
         $success = 'Mensaje marcado como no leído.';
     }
     
+    // Obtener carpetas para el selector de mover
+    $folders = $imapClient->getFolders();
+    
     $message = $imapClient->getMessage($messageId);
     
 } catch (Exception $e) {
     $error = 'Error al cargar el mensaje: ' . $e->getMessage();
     $message = null;
+    $folders = [];
 }
 ?>
 
@@ -131,6 +140,20 @@ try {
                                     🗑 Eliminar
                                 </button>
                             </form>
+                            
+                            <form method="POST" class="inline-form move-form">
+                                <input type="hidden" name="action" value="move">
+                                <select name="target_folder" class="folder-select" 
+                                        onchange="this.form.submit()">
+                                    <option value="">📁 Mover a...</option>
+                                    <?php foreach ($folders as $folderOption): ?>
+                                        <option value="<?php echo htmlspecialchars($folderOption); ?>" 
+                                                <?php echo $folderOption === $currentFolder ? 'disabled' : ''; ?>>
+                                            <?php echo htmlspecialchars($folderOption); ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </form>
                         </div>
                     </div>
 
@@ -161,6 +184,24 @@ try {
 
                     <div class="message-body">
                         <?php echo $message['body']; ?>
+                    </div>
+                    
+                    <div class="move-message-container">
+                        <form method="POST" class="move-message-form">
+                            <input type="hidden" name="action" value="move">
+                            <label for="target_folder">Mover a carpeta:</label>
+                            <select name="target_folder" id="target_folder" required>
+                                <option value="">Seleccionar carpeta</option>
+                                <?php foreach ($folders as $folder): ?>
+                                    <option value="<?php echo htmlspecialchars($folder['name']); ?>">
+                                        <?php echo htmlspecialchars($folder['name']); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="submit" class="btn btn-move">
+                                📦 Mover
+                            </button>
+                        </form>
                     </div>
                 <?php endif; ?>
             </main>

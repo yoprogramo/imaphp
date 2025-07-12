@@ -564,6 +564,53 @@ form.inline-form .btn {
     margin-left: 10px;
 }
 
+/* Folder Management Styles */
+.folder-select {
+    padding: 4px 8px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    font-size: 12px;
+    background: white;
+    cursor: pointer;
+    min-width: 100px;
+}
+
+.folder-select:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.inline-form {
+    display: inline-block;
+    margin: 0;
+}
+
+.message-actions {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.btn-read {
+    background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);
+    color: white;
+}
+
+.btn-unread {
+    background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+    color: white;
+}
+
+.folder-create-section {
+    border: 2px dashed #ddd;
+    transition: border-color 0.3s;
+}
+
+.folder-create-section:hover {
+    border-color: #667eea;
+}
+
 /* Responsive Design */
 @media (max-width: 768px) {
     .main-layout {

@@ -414,5 +414,156 @@ class ImapClient {
             }
         }
     }
+    
+    public function moveMessage($messageId, $targetFolder) {
+        if (!$this->connection) {
+            throw new Exception('No hay conexión IMAP activa');
+        }
+        
+        // Refrescar conexión
+        $this->refreshConnection();
+        
+        // Verificar que el mensaje existe
+        if (!$this->verifyMessageExists($messageId)) {
+            throw new Exception('El mensaje no existe o fue eliminado (ID: ' . $messageId . ')');
+        }
+        
+        // Limpiar errores anteriores
+        imap_errors();
+        
+        // Construir el nombre completo de la carpeta destino
+        $mailboxName = '{' . $this->server . ':' . $this->port . '/imap';
+        if ($this->ssl) {
+            $mailboxName .= '/ssl';
+        }
+        $mailboxName .= '}' . $targetFolder;
+        
+        // Mover el mensaje usando UID
+        $uid = imap_uid($this->connection, $messageId);
+        if (!$uid) {
+            throw new Exception('No se pudo obtener el UID del mensaje');
+        }
+        
+        $result = imap_mail_move($this->connection, $uid, $targetFolder, CP_UID);
+        
+        if (!$result) {
+            $this->logImapError('moveMessage');
+            $error = imap_last_error();
+            throw new Exception('No se pudo mover el mensaje: ' . ($error ?: 'Error desconocido'));
+        }
+        
+        // Expunge para confirmar el movimiento
+        imap_expunge($this->connection);
+        
+        return true;
+    }
+    
+    public function createFolder($folderName) {
+        if (!$this->connection) {
+            throw new Exception('No hay conexión IMAP activa');
+        }
+        
+        // Validar nombre de carpeta
+        if (empty(trim($folderName))) {
+            throw new Exception('El nombre de la carpeta no puede estar vacío');
+        }
+        
+        // Sanitizar nombre de carpeta
+        $folderName = trim($folderName);
+        $folderName = preg_replace('/[\/\\\\]/', '', $folderName); // Eliminar barras
+        
+        if (empty($folderName)) {
+            throw new Exception('Nombre de carpeta inválido');
+        }
+        
+        // Construir el nombre completo de la carpeta
+        $mailboxName = '{' . $this->server . ':' . $this->port . '/imap';
+        if ($this->ssl) {
+            $mailboxName .= '/ssl';
+        }
+        $mailboxName .= '}' . $folderName;
+        
+        // Limpiar errores anteriores
+        imap_errors();
+        
+        // Crear la carpeta
+        $result = imap_createmailbox($this->connection, $mailboxName);
+        
+        if (!$result) {
+            $this->logImapError('createFolder');
+            $error = imap_last_error();
+            
+            // Verificar si la carpeta ya existe
+            if (strpos($error, 'already exists') !== false || strpos($error, 'Mailbox already exists') !== false) {
+                throw new Exception('La carpeta "' . $folderName . '" ya existe');
+            }
+            
+            throw new Exception('No se pudo crear la carpeta: ' . ($error ?: 'Error desconocido'));
+        }
+        
+        return true;
+    }
+    
+    public function deleteFolder($folderName) {
+        if (!$this->connection) {
+            throw new Exception('No hay conexión IMAP activa');
+        }
+        
+        // Validar que no sea una carpeta del sistema
+        $systemFolders = ['INBOX', 'Sent', 'Drafts', 'Trash', 'Spam', 'Junk'];
+        if (in_array($folderName, $systemFolders)) {
+            throw new Exception('No se puede eliminar una carpeta del sistema');
+        }
+        
+        // Construir el nombre completo de la carpeta
+        $mailboxName = '{' . $this->server . ':' . $this->port . '/imap';
+        if ($this->ssl) {
+            $mailboxName .= '/ssl';
+        }
+        $mailboxName .= '}' . $folderName;
+        
+        // Limpiar errores anteriores
+        imap_errors();
+        
+        // Eliminar la carpeta
+        $result = imap_deletemailbox($this->connection, $mailboxName);
+        
+        if (!$result) {
+            $this->logImapError('deleteFolder');
+            $error = imap_last_error();
+            throw new Exception('No se pudo eliminar la carpeta: ' . ($error ?: 'Error desconocido'));
+        }
+        
+        return true;
+    }
+    
+    public function getFolderInfo($folderName = null) {
+        if (!$this->connection) {
+            throw new Exception('No hay conexión IMAP activa');
+        }
+        
+        $folder = $folderName ?: 'INBOX';
+        
+        // Construir el nombre completo de la carpeta
+        $mailboxName = '{' . $this->server . ':' . $this->port . '/imap';
+        if ($this->ssl) {
+            $mailboxName .= '/ssl';
+        }
+        $mailboxName .= '}' . $folder;
+        
+        $info = imap_status($this->connection, $mailboxName, SA_ALL);
+        
+        if (!$info) {
+            throw new Exception('No se pudo obtener información de la carpeta');
+        }
+        
+        return [
+            'messages' => $info->messages,
+            'recent' => $info->recent,
+            'unseen' => $info->unseen,
+            'uidnext' => $info->uidnext,
+            'uidvalidity' => $info->uidvalidity
+        ];
+    }
 }
 ?>

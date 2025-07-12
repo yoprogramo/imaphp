@@ -6,8 +6,11 @@ Una aplicación web completa para gestionar correos electrónicos a través de I
 
 - ✅ **Autenticación IMAP** - Login seguro con credenciales de email
 - ✅ **Navegación por carpetas** - Acceso a todas las carpetas del buzón
+- ✅ **Gestión de carpetas** - Crear y eliminar carpetas personalizadas
+- ✅ **Mover mensajes** - Organizar mensajes entre carpetas
 - ✅ **Lista de mensajes** - Vista paginada con información esencial
 - ✅ **Lectura de mensajes** - Visualización completa con metadatos
+- ✅ **Marcar mensajes** - Leído/No leído desde lista y vista individual
 - ✅ **Eliminación de mensajes** - Borrado seguro con confirmación
 - ✅ **Envío SMTP real** - Conexión directa al servidor SMTP (no usa mail() de PHP)
 - ✅ **Responder mensajes** - Respuesta rápida con formato automático
@@ -118,14 +121,23 @@ Esta herramienta te permitirá:
 - **Sidebar izquierdo**: Lista de carpetas disponibles
 - **Área principal**: Lista de mensajes de la carpeta seleccionada
 - **Botón "Redactar"**: Crear nuevo mensaje
+- **Botón "Gestionar Carpetas"**: Administrar carpetas del buzón
 
 ### 3. Gestión de Mensajes
 - **Clic en asunto**: Ver mensaje completo
 - **Botón "Ver"**: Abrir mensaje
+- **Selector "Mover a..."**: Mover mensaje a otra carpeta
+- **Botones de estado**: Marcar como leído/no leído
 - **Botón "Eliminar"**: Borrar mensaje (con confirmación)
 - **Botón "Responder"**: Responder al remitente
 
-### 4. Envío de Correos
+### 4. Gestión de Carpetas
+- **Crear carpetas**: Nuevas carpetas personalizadas
+- **Ver estadísticas**: Mensajes totales, no leídos, recientes
+- **Eliminar carpetas**: Solo carpetas personalizadas (no del sistema)
+- **Navegación rápida**: Acceso directo a cualquier carpeta
+
+### 5. Envío de Correos
 - Completa los campos: Para, Asunto, Mensaje
 - El mensaje se envía en formato texto plano
 - Confirmación visual del envío exitoso
@@ -160,7 +172,8 @@ imaphp/
 ├── 📮 mailbox.php         # Lista de mensajes
 ├── 📄 message.php         # Vista de mensaje individual
 ├── ✏️ compose.php         # Redactar/responder mensajes
-├── 🚪 logout.php          # Cerrar sesión
+├── � folders.php         # Gestión de carpetas
+├── �🚪 logout.php          # Cerrar sesión
 ├── 🧪 test-smtp.php       # Herramienta de prueba SMTP
 └── 📚 README.md           # Este archivo
 ```
