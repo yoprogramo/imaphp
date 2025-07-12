@@ -26,19 +26,59 @@ try {
         $success = 'Lista de mensajes actualizada correctamente.';
     }
     
+    error_log(print_r($_POST, true));
+    $accion = $_POST['action'] ?? '';
     // Procesar acciones
-    if ($_POST['action'] ?? '' === 'delete' && isset($_POST['message_id'])) {
-        $imapClient->selectFolder($currentFolder);
-        $imapClient->deleteMessage($_POST['message_id']);
-        $success = 'Mensaje eliminado correctamente.';
-    } elseif ($_POST['action'] ?? '' === 'mark_read' && isset($_POST['message_id'])) {
-        $imapClient->selectFolder($currentFolder);
-        $imapClient->markAsRead($_POST['message_id']);
-        $success = 'Mensaje marcado como leído.';
-    } elseif ($_POST['action'] ?? '' === 'mark_unread' && isset($_POST['message_id'])) {
-        $imapClient->selectFolder($currentFolder);
-        $imapClient->markAsUnread($_POST['message_id']);
-        $success = 'Mensaje marcado como no leído.';
+    if ($accion === 'mark_read' && isset($_POST['message_id'])) {
+        error_log('Marking message as read: ' . $_POST['message_id']);
+        try {
+            $messageId = intval($_POST['message_id']);
+            $imapClient->selectFolder($currentFolder);
+            
+            // Debug: Verificar información del mensaje antes de marcarlo
+            $messageInfo = $imapClient->getMessageInfo($messageId);
+            
+            $imapClient->markAsRead($messageId);
+            
+            // Dar tiempo para que el servidor procese el cambio
+            usleep(100000); // 0.1 segundos
+            
+            $success = 'Mensaje "' . htmlspecialchars($messageInfo['subject']) . '" marcado como leído.';
+        } catch (Exception $e) {
+            $error = 'Error al marcar como leído: ' . $e->getMessage();
+        }
+    } elseif ($accion === 'mark_unread' && isset($_POST['message_id'])) {
+        error_log('Marking message as unread: ' . $_POST['message_id']);
+        try {
+            $messageId = intval($_POST['message_id']);
+            $imapClient->selectFolder($currentFolder);
+            
+            // Debug: Verificar información del mensaje antes de marcarlo
+            $messageInfo = $imapClient->getMessageInfo($messageId);
+            
+            $imapClient->markAsUnread($messageId);
+            
+            // Dar tiempo para que el servidor procese el cambio
+            usleep(100000); // 0.1 segundos
+            
+            $success = 'Mensaje "' . htmlspecialchars($messageInfo['subject']) . '" marcado como no leído.';
+        } catch (Exception $e) {
+            $error = 'Error al marcar como no leído: ' . $e->getMessage();
+        }
+    } elseif ($accion === 'delete' && isset($_POST['message_id'])) {
+        error_log('Deleting message: ' . $_POST['message_id']);
+        try {
+            $messageId = intval($_POST['message_id']);
+            $imapClient->selectFolder($currentFolder);
+            
+            // Debug: Verificar información del mensaje antes de eliminarlo
+            $messageInfo = $imapClient->getMessageInfo($messageId);
+            
+            $imapClient->deleteMessage($messageId);
+            $success = 'Mensaje "' . htmlspecialchars($messageInfo['subject']) . '" eliminado correctamente.';
+        } catch (Exception $e) {
+            $error = 'Error al eliminar mensaje: ' . $e->getMessage();
+        }
     }
     
     // Obtener mensajes

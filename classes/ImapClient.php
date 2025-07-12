@@ -140,8 +140,31 @@ class ImapClient {
     }
     
     public function deleteMessage($messageId) {
-        imap_delete($this->connection, $messageId);
-        imap_expunge($this->connection);
+        if (!$this->connection) {
+            throw new Exception('No hay conexión IMAP activa');
+        }
+        
+        // Verificar que el mensaje existe
+        $totalMessages = imap_num_msg($this->connection);
+        if ($messageId < 1 || $messageId > $totalMessages) {
+            throw new Exception('ID de mensaje inválido: ' . $messageId);
+        }
+        
+        // Marcar el mensaje para eliminación
+        $result = imap_delete($this->connection, $messageId);
+        if (!$result) {
+            $error = imap_last_error();
+            throw new Exception('No se pudo marcar el mensaje para eliminación: ' . ($error ?: 'Error desconocido'));
+        }
+        
+        // Expunge para confirmar la eliminación
+        $expungeResult = imap_expunge($this->connection);
+        if (!$expungeResult) {
+            $error = imap_last_error();
+            throw new Exception('No se pudo completar la eliminación: ' . ($error ?: 'Error desconocido'));
+        }
+        
+        return true;
     }
     
     public function markAsRead($messageId) {
@@ -149,11 +172,37 @@ class ImapClient {
             throw new Exception('No hay conexión IMAP activa');
         }
         
-        // Marcar como leído
+        // Refrescar conexión
+        $this->refreshConnection();
+        
+        // Verificar que el mensaje existe
+        if (!$this->verifyMessageExists($messageId)) {
+            throw new Exception('El mensaje no existe o fue eliminado (ID: ' . $messageId . ')');
+        }
+        
+        // Limpiar errores anteriores
+        imap_errors();
+        
+        // Intentar marcar como leído usando diferentes enfoques
+        $result = false;
+        
+        // Método 1: setflag_full con número de secuencia
         $result = imap_setflag_full($this->connection, $messageId, "\\Seen");
         
         if (!$result) {
-            throw new Exception('No se pudo marcar el mensaje como leído');
+            // Método 2: Intentar con UID si el método 1 falla
+            $uid = imap_uid($this->connection, $messageId);
+            if ($uid) {
+                $result = imap_setflag_full($this->connection, $uid, "\\Seen", ST_UID);
+            }
+        }
+        
+        // Log de errores para debug
+        $this->logImapError('markAsRead');
+        
+        if (!$result) {
+            $error = imap_last_error();
+            throw new Exception('No se pudo marcar el mensaje como leído: ' . ($error ?: 'Error desconocido'));
         }
         
         return true;
@@ -164,14 +213,74 @@ class ImapClient {
             throw new Exception('No hay conexión IMAP activa');
         }
         
-        // Marcar como no leído
+        // Refrescar conexión
+        $this->refreshConnection();
+        
+        // Verificar que el mensaje existe
+        if (!$this->verifyMessageExists($messageId)) {
+            throw new Exception('El mensaje no existe o fue eliminado (ID: ' . $messageId . ')');
+        }
+        
+        // Limpiar errores anteriores
+        imap_errors();
+        
+        // Intentar marcar como no leído usando diferentes enfoques
+        $result = false;
+        
+        // Método 1: clearflag_full con número de secuencia
         $result = imap_clearflag_full($this->connection, $messageId, "\\Seen");
         
         if (!$result) {
-            throw new Exception('No se pudo marcar el mensaje como no leído');
+            // Método 2: Intentar con UID si el método 1 falla
+            $uid = imap_uid($this->connection, $messageId);
+            if ($uid) {
+                $result = imap_clearflag_full($this->connection, $uid, "\\Seen", ST_UID);
+            }
+        }
+        
+        // Log de errores para debug
+        $this->logImapError('markAsUnread');
+        
+        if (!$result) {
+            $error = imap_last_error();
+            throw new Exception('No se pudo marcar el mensaje como no leído: ' . ($error ?: 'Error desconocido'));
         }
         
         return true;
+    }
+
+    public function getMessageInfo($messageId) {
+        if (!$this->connection) {
+            throw new Exception('No hay conexión IMAP activa');
+        }
+        
+        $totalMessages = imap_num_msg($this->connection);
+        if ($messageId < 1 || $messageId > $totalMessages) {
+            throw new Exception('ID de mensaje inválido: ' . $messageId . ' (Total: ' . $totalMessages . ')');
+        }
+        
+        $header = imap_headerinfo($this->connection, $messageId);
+        if (!$header) {
+            throw new Exception('No se pudo obtener información del mensaje: ' . $messageId);
+        }
+        
+        return [
+            'id' => $messageId,
+            'uid' => imap_uid($this->connection, $messageId),
+            'seen' => $header->Unseen == '' ? true : false,
+            'subject' => isset($header->subject) ? $this->decodeHeader($header->subject) : 'Sin asunto'
+        ];
+    }
+
+    public function refreshConnection() {
+        if ($this->connection) {
+            imap_ping($this->connection);
+        }
+    }
+    
+    public function verifyMessageExists($messageId) {
+        $totalMessages = imap_num_msg($this->connection);
+        return $messageId >= 1 && $messageId <= $totalMessages;
     }
 
     private function decodeHeader($header) {
@@ -290,6 +399,20 @@ class ImapClient {
     
     public function __destruct() {
         $this->close();
+    }
+
+    private function logImapError($operation) {
+        $lastError = imap_last_error();
+        if ($lastError) {
+            error_log("IMAP Error during $operation: $lastError");
+        }
+        
+        $errors = imap_errors();
+        if ($errors) {
+            foreach ($errors as $error) {
+                error_log("IMAP Warning during $operation: $error");
+            }
+        }
     }
 }
 ?>
