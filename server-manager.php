@@ -92,7 +92,7 @@ try {
             ];
             
             // Cargar configuración actual
-            $configFile = __DIR__ . '/config/servers.json';
+            $configFile = __DIR__ . '/data/servers.json';
             $config = json_decode(file_get_contents($configFile), true);
             
             // Añadir/actualizar servidor
@@ -125,7 +125,7 @@ try {
             }
             
             // Cargar configuración actual
-            $configFile = __DIR__ . '/config/servers.json';
+            $configFile = __DIR__ . '/data/servers.json';
             $config = json_decode(file_get_contents($configFile), true);
             
             if (!isset($config['servers'][$serverId])) {

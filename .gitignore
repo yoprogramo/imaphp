@@ -20,6 +20,11 @@ composer.lock
 .DS_Store
 Thumbs.db
 
+# Directorio de datos dinámicos (perfiles de usuario, configuración de servidores)
+data/profile*
+!data/.gitkeep
+!data/servers.json
+
 # Archivos temporales
 tmp/
 temp/

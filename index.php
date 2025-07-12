@@ -1,6 +1,7 @@
 <?php
 require_once 'config/config.php';
 require_once 'classes/ImapClient.php';
+require_once 'classes/UserProfile.php';
 
 $error = '';
 $success = '';
@@ -24,12 +25,23 @@ if ($_POST) {
             $imapClient = new ImapClient($email, $password, $serverId);
             $imapClient->connect();
             
+            // Crear o cargar perfil de usuario
+            $userProfile = new UserProfile($email, $serverId);
+            
+            // Actualizar fecha de último login y estadísticas
+            $clientIp = $_SERVER['REMOTE_ADDR'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? 'unknown';
+            $userProfile->updateLastLogin($clientIp);
+            
+            // Establecer variables de sesión
             $_SESSION['logged_in'] = true;
             $_SESSION['email'] = $email;
             $_SESSION['password'] = $password;
             $_SESSION['current_server'] = $serverId;
             
-            header('Location: mailbox.php');
+            // Obtener la última carpeta visitada para redirigir
+            $lastFolder = $userProfile->getLastFolder();
+            
+            header('Location: mailbox.php?folder=' . urlencode($lastFolder));
             exit;
         } catch (Exception $e) {
             $error = 'Error de autenticación: ' . $e->getMessage();

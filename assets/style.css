@@ -69,6 +69,7 @@ body {
     gap: 15px;
 }
 
+.profile-btn,
 .logout-btn {
     background: rgba(255,255,255,0.2);
     color: white;
@@ -79,10 +80,17 @@ body {
     transition: background 0.3s;
     text-decoration: none;
     display: inline-block;
+    margin-left: 8px;
 }
 
+.profile-btn:hover,
 .logout-btn:hover {
     background: rgba(255,255,255,0.3);
+}
+
+.profile-btn {
+    padding: 8px 12px;
+    font-size: 16px;
 }
 
 /* Login Form */

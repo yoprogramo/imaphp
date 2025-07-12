@@ -17,9 +17,9 @@ services:
       # Variables de producción
       - PHP_DISPLAY_ERRORS=Off
       - PHP_ERROR_REPORTING=E_ERROR
-    # En producción NO montamos el código como volumen
-    # volumes:
-    #   - .:/var/www/html  # ❌ Comentado para producción
+    volumes:
+      # Montar directorio de datos externamente (incluye perfiles y servers.json)
+      - ./data:/var/www/html/data
     restart: always
     labels:
       - "prod.mode=true"

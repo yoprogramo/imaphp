@@ -19,9 +19,11 @@ WORKDIR /var/www/html
 # Copiar archivos de la aplicación
 COPY . /var/www/html/
 
-# Configurar permisos
-RUN chown -R www-data:www-data /var/www/html \
-    && chmod -R 755 /var/www/html
+# Configurar permisos y crear directorio de datos
+RUN mkdir -p /var/www/html/data \
+    && chown -R www-data:www-data /var/www/html \
+    && chmod -R 755 /var/www/html \
+    && chmod -R 777 /var/www/html/data
 
 # Exponer puerto 80
 EXPOSE 80

@@ -1,0 +1,31 @@
+# Archivos que no deben incluirse en la imagen Docker
+
+# Control de versiones
+.git
+.gitignore
+
+# Documentación
+README*.md
+*.md
+
+# Archivos de desarrollo
+.vscode/
+.idea/
+
+# Logs y temporales
+*.log
+*.tmp
+*.temp
+
+# Datos de usuario (se montan como volumen)
+data/*
+!data/.gitkeep
+
+# Docker files
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db

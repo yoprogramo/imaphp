@@ -25,7 +25,13 @@ class Config {
     }
     
     private static function loadServers() {
-        $configFile = __DIR__ . '/servers.json';
+        $configFile = __DIR__ . '/../data/servers.json';
+        
+        // Si el archivo no existe, crear uno por defecto
+        if (!file_exists($configFile)) {
+            self::createDefaultServersConfig($configFile);
+        }
+        
         if (file_exists($configFile)) {
             $json = file_get_contents($configFile);
             self::$servers = json_decode($json, true);
@@ -41,6 +47,39 @@ class Config {
                 self::$servers['servers']['default']['smtp']['secure'] = self::get('SMTP_SECURE', 'tls');
             }
         }
+    }
+    
+    /**
+     * Crear archivo servers.json por defecto en el directorio data
+     */
+    private static function createDefaultServersConfig($configFile) {
+        // Asegurar que el directorio data existe
+        $dataDir = dirname($configFile);
+        if (!is_dir($dataDir)) {
+            mkdir($dataDir, 0755, true);
+        }
+        
+        $defaultConfig = [
+            'default_server' => 'default',
+            'servers' => [
+                'default' => [
+                    'name' => 'Servidor por Defecto',
+                    'imap' => [
+                        'server' => self::get('IMAP_SERVER', 'mail.ejemplo.com'),
+                        'port' => (int)self::get('IMAP_PORT', 993),
+                        'ssl' => self::get('IMAP_SSL', 'true') === 'true'
+                    ],
+                    'smtp' => [
+                        'server' => self::get('SMTP_SERVER', 'mail.ejemplo.com'),
+                        'port' => (int)self::get('SMTP_PORT', 587),
+                        'secure' => self::get('SMTP_SECURE', 'tls')
+                    ]
+                ]
+            ]
+        ];
+        
+        $jsonData = json_encode($defaultConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        file_put_contents($configFile, $jsonData, LOCK_EX);
     }
     
     public static function getServers() {

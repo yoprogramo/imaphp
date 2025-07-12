@@ -1,6 +1,7 @@
 <?php
 require_once 'config/config.php';
 require_once 'classes/ImapClient.php';
+require_once 'classes/UserProfile.php';
 
 // Verificar autenticación
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
@@ -17,6 +18,14 @@ $isRefresh = isset($_GET['refresh']);
 try {
     $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password'], $_SESSION['current_server'] ?? null);
     $imapClient->connect();
+    
+    // Cargar perfil de usuario (siempre crear nuevo objeto, no usar sesión)
+    $userProfile = new UserProfile($_SESSION['email'], $_SESSION['current_server'] ?? null);
+    
+    // Actualizar última carpeta visitada si es diferente a la actual
+    if ($currentFolder !== $userProfile->getLastFolder()) {
+        $userProfile->updateLastFolder($currentFolder);
+    }
     
     // Obtener carpetas
     $folders = $imapClient->getFolders();
@@ -231,6 +240,7 @@ try {
                 </div>
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
+                    <a href="profile.php" class="profile-btn" title="Ver perfil">👤</a>
                     <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
                 </div>
             </div>
