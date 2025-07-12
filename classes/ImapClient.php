@@ -412,7 +412,7 @@ class ImapClient {
                     }
                     
                     $attachments[] = [
-                        'filename' => $filename,
+                        'filename' => $this->decodeFilename($filename),
                         'part' => $partNum + 1,
                         'size' => $part->bytes ?? 0
                     ];
@@ -421,6 +421,129 @@ class ImapClient {
         }
         
         return $attachments;
+    }
+    
+    /**
+     * Decodifica nombres de archivos codificados según RFC 2047
+     * Maneja formatos como =?UTF-8?B?...?= y =?UTF-8?Q?...?=
+     */
+    private function decodeFilename($filename) {
+        if (empty($filename)) {
+            return '';
+        }
+        
+        // Si no está codificado, devolver tal como está
+        if (strpos($filename, '=?') === false) {
+            return $filename;
+        }
+        
+        // Usar imap_mime_header_decode para decodificar
+        $decoded = imap_mime_header_decode($filename);
+        $result = '';
+        
+        foreach ($decoded as $element) {
+            if ($element->charset !== 'default') {
+                // Convertir de la codificación original a UTF-8
+                $text = mb_convert_encoding($element->text, 'UTF-8', $element->charset);
+            } else {
+                $text = $element->text;
+            }
+            $result .= $text;
+        }
+        
+        return $result ?: $filename; // Fallback al original si falla la decodificación
+    }
+    
+    public function getAttachment($messageId, $partId) {
+        if (!$this->connection) {
+            throw new Exception('No hay conexión IMAP activa');
+        }
+        
+        // Obtener la estructura del mensaje
+        $structure = imap_fetchstructure($this->connection, $messageId);
+        if (!$structure) {
+            throw new Exception('No se pudo obtener la estructura del mensaje');
+        }
+        
+        $attachment = null;
+        $partNum = intval($partId);
+        
+        if (isset($structure->parts) && isset($structure->parts[$partNum - 1])) {
+            $part = $structure->parts[$partNum - 1];
+            
+            // Verificar que es un adjunto
+            if (isset($part->disposition) && strtolower($part->disposition) == 'attachment') {
+                // Obtener el nombre del archivo
+                $filename = '';
+                if (isset($part->dparameters)) {
+                    foreach ($part->dparameters as $param) {
+                        if (strtolower($param->attribute) == 'filename') {
+                            $filename = $param->value;
+                            break;
+                        }
+                    }
+                }
+                
+                if (empty($filename) && isset($part->parameters)) {
+                    foreach ($part->parameters as $param) {
+                        if (strtolower($param->attribute) == 'name') {
+                            $filename = $param->value;
+                            break;
+                        }
+                    }
+                }
+                
+                // Decodificar el nombre del archivo si está codificado
+                $filename = $this->decodeFilename($filename);
+                
+                // Obtener el contenido del adjunto
+                $data = imap_fetchbody($this->connection, $messageId, $partId);
+                
+                // Decodificar según la codificación
+                $encoding = $part->encoding ?? 0;
+                switch ($encoding) {
+                    case 3: // Base64
+                        $data = base64_decode($data);
+                        break;
+                    case 4: // Quoted-printable
+                        $data = quoted_printable_decode($data);
+                        break;
+                    case 1: // 8bit
+                    case 2: // Binary
+                    case 0: // 7bit
+                    default:
+                        // No necesita decodificación
+                        break;
+                }
+                
+                // Determinar el tipo MIME
+                $mimeType = 'application/octet-stream';
+                if (isset($part->type) && isset($part->subtype)) {
+                    $types = [
+                        0 => 'text',
+                        1 => 'multipart',
+                        2 => 'message',
+                        3 => 'application',
+                        4 => 'audio',
+                        5 => 'image',
+                        6 => 'video',
+                        7 => 'other'
+                    ];
+                    
+                    $type = $types[$part->type] ?? 'application';
+                    $mimeType = $type . '/' . strtolower($part->subtype);
+                }
+                
+                $attachment = [
+                    'filename' => $filename ?: 'attachment',
+                    'data' => $data,
+                    'mime_type' => $mimeType,
+                    'size' => strlen($data)
+                ];
+            }
+        }
+        
+        return $attachment;
     }
     
     public function close() {

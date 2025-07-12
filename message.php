@@ -171,13 +171,90 @@ try {
                             
                             <?php if (!empty($message['attachments'])): ?>
                                 <strong>Adjuntos:</strong>
-                                <span>
+                                <div class="attachments-list">
                                     <?php foreach ($message['attachments'] as $attachment): ?>
-                                        📎 <?php echo htmlspecialchars($attachment['filename']); ?>
-                                        (<?php echo number_format($attachment['size'] / 1024, 1); ?> KB)
-                                        <br>
+                                        <?php
+                                        // Determinar icono según extensión
+                                        $filename = $attachment['filename'];
+                                        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+                                        $icon = '📎'; // Por defecto
+                                        
+                                        switch ($extension) {
+                                            case 'pdf':
+                                                $icon = '📄';
+                                                break;
+                                            case 'doc':
+                                            case 'docx':
+                                                $icon = '📝';
+                                                break;
+                                            case 'xls':
+                                            case 'xlsx':
+                                                $icon = '📊';
+                                                break;
+                                            case 'ppt':
+                                            case 'pptx':
+                                                $icon = '📋';
+                                                break;
+                                            case 'zip':
+                                            case 'rar':
+                                            case '7z':
+                                                $icon = '🗜️';
+                                                break;
+                                            case 'jpg':
+                                            case 'jpeg':
+                                            case 'png':
+                                            case 'gif':
+                                            case 'bmp':
+                                                $icon = '🖼️';
+                                                break;
+                                            case 'mp3':
+                                            case 'wav':
+                                            case 'flac':
+                                                $icon = '🎵';
+                                                break;
+                                            case 'mp4':
+                                            case 'avi':
+                                            case 'mkv':
+                                                $icon = '🎬';
+                                                break;
+                                            case 'txt':
+                                                $icon = '📃';
+                                                break;
+                                        }
+                                        ?>
+                                        <div class="attachment-item">
+                                            <span class="attachment-info">
+                                                <span class="attachment-icon"><?php echo $icon; ?></span>
+                                                <span class="attachment-details">
+                                                    <span class="attachment-name"><?php echo htmlspecialchars($attachment['filename']); ?></span>
+                                                    <span class="attachment-size">(<?php echo number_format($attachment['size'] / 1024, 1); ?> KB)</span>
+                                                </span>
+                                            </span>
+                                            <div class="attachment-actions">
+                                                <?php
+                                                // Determinar si se puede previsualizar
+                                                $canPreview = in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'txt', 'csv']);
+                                                ?>
+                                                
+                                                <?php if ($canPreview): ?>
+                                                    <a href="preview-attachment.php?message_id=<?php echo $messageId; ?>&part_id=<?php echo $attachment['part']; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
+                                                       class="btn btn-sm btn-preview" 
+                                                       target="_blank"
+                                                       title="Previsualizar <?php echo htmlspecialchars($attachment['filename']); ?>">
+                                                        👁️ Ver
+                                                    </a>
+                                                <?php endif; ?>
+                                                
+                                                <a href="download-attachment.php?message_id=<?php echo $messageId; ?>&part_id=<?php echo $attachment['part']; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
+                                                   class="btn btn-sm btn-attachment" 
+                                                   target="_blank"
+                                                   title="Descargar <?php echo htmlspecialchars($attachment['filename']); ?>">
+                                                    ⬇️ Descargar
+                                                </a>
+                                            </div>
+                                        </div>
                                     <?php endforeach; ?>
-                                </span>
+                                </div>
                             <?php endif; ?>
                         </div>
                     </div>
