@@ -23,19 +23,28 @@ try {
     $imapClient->selectFolder($currentFolder);
     
     // Procesar acciones
-    if ($_POST['action'] ?? '' === 'delete') {
+    $accion = $_POST['action'] ?? '';
+    if ($accion === 'delete') {
         $imapClient->deleteMessage($messageId);
         header('Location: mailbox.php?folder=' . urlencode($currentFolder));
         exit;
-    } elseif ($_POST['action'] ?? '' === 'move' && isset($_POST['target_folder'])) {
-        $targetFolder = $_POST['target_folder'];
-        $imapClient->moveMessage($messageId, $targetFolder);
-        header('Location: mailbox.php?folder=' . urlencode($targetFolder));
-        exit;
-    } elseif ($_POST['action'] ?? '' === 'mark_read') {
+    } elseif ($accion === 'move') {
+        if (isset($_POST['target_folder']) && !empty($_POST['target_folder'])) {
+            $targetFolder = $_POST['target_folder'];
+            try {
+                $imapClient->moveMessage($messageId, $targetFolder);
+                header('Location: mailbox.php?folder=' . urlencode($targetFolder));
+                exit;
+            } catch (Exception $moveError) {
+                $error = 'Error al mover el mensaje: ' . $moveError->getMessage();
+            }
+        } else {
+            $error = 'Debe seleccionar una carpeta de destino válida.';
+        }
+    } elseif ($accion === 'mark_read') {
         $imapClient->markAsRead($messageId);
         $success = 'Mensaje marcado como leído.';
-    } elseif ($_POST['action'] ?? '' === 'mark_unread') {
+    } elseif ($accion === 'mark_unread') {
         $imapClient->markAsUnread($messageId);
         $success = 'Mensaje marcado como no leído.';
     }
@@ -108,6 +117,13 @@ try {
             <main class="content">
                 <?php if ($error): ?>
                     <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>
+                <?php endif; ?>
+                
+                <?php if ($success): ?>
+                    <div class="alert alert-success"><?php echo htmlspecialchars($success); ?></div>
+                <?php endif; ?>
+                
+                <?php if ($error && !$message): ?>
                     <a href="mailbox.php?folder=<?php echo urlencode($currentFolder); ?>" class="btn">
                         Volver al buzón
                     </a>
@@ -144,7 +160,13 @@ try {
                             <form method="POST" class="inline-form move-form">
                                 <input type="hidden" name="action" value="move">
                                 <select name="target_folder" class="folder-select" 
-                                        onchange="this.form.submit()">
+                                        onchange="if(this.value !== '') { 
+                                            if(confirm('¿Mover este mensaje a la carpeta \"' + this.options[this.selectedIndex].text + '\"?')) {
+                                                this.form.submit(); 
+                                            } else {
+                                                this.selectedIndex = 0;
+                                            }
+                                        }">
                                     <option value="">📁 Mover a...</option>
                                     <?php foreach ($folders as $folderOption): ?>
                                         <option value="<?php echo htmlspecialchars($folderOption); ?>" 
@@ -270,12 +292,14 @@ try {
                             <select name="target_folder" id="target_folder" required>
                                 <option value="">Seleccionar carpeta</option>
                                 <?php foreach ($folders as $folder): ?>
-                                    <option value="<?php echo htmlspecialchars($folder['name']); ?>">
-                                        <?php echo htmlspecialchars($folder['name']); ?>
+                                    <option value="<?php echo htmlspecialchars($folder); ?>"
+                                            <?php echo $folder === $currentFolder ? 'disabled' : ''; ?>>
+                                        <?php echo htmlspecialchars($folder); ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                            <button type="submit" class="btn btn-move">
+                            <button type="submit" class="btn btn-move"
+                                    onclick="return confirm('¿Mover este mensaje a la carpeta seleccionada?')">
                                 📦 Mover
                             </button>
                         </form>
