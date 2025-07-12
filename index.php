@@ -43,11 +43,23 @@ if ($_POST) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo Config::get('APP_NAME', 'IMAP Client'); ?> - Login</title>
     <link rel="stylesheet" href="assets/style.css">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#764ba2">
 </head>
 <body>
     <div class="login-container">
         <form class="login-form" method="POST">
-            <h1><?php echo Config::get('APP_NAME', 'IMAP Client'); ?></h1>
+            <h1>
+                <img src="assets/logo.svg" alt="Logo" class="login-logo">
+                <span class="login-title"><?php echo Config::get('APP_NAME', 'IMAP Client'); ?></span>
+            </h1>
             
             <?php if ($error): ?>
                 <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>

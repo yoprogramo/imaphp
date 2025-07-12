@@ -57,13 +57,25 @@ if ($_POST && isset($_POST['test_email']) && isset($_POST['test_password']) && i
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Prueba SMTP</title>
+    <title>Prueba SMTP - <?php echo Config::get('APP_NAME', 'IMAP Client'); ?></title>
     <link rel="stylesheet" href="assets/style.css">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#764ba2">
 </head>
 <body>
     <div class="container" style="max-width: 600px; margin: 50px auto;">
         <form method="POST" class="login-form">
-            <h2>🧪 Prueba de Configuración SMTP</h2>
+            <h2 style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
+                <img src="assets/logo.svg" alt="Logo" style="height: 50px; width: auto;">
+                🧪 Prueba de Configuración SMTP
+            </h2>
             
             <div class="form-group">
                 <label for="test_email">Email de envío:</label>

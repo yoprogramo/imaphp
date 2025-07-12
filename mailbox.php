@@ -103,12 +103,27 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo Config::get('APP_NAME', 'IMAP Client'); ?> - Buzón</title>
     <link rel="stylesheet" href="assets/style.css">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#764ba2">
 </head>
 <body>
     <header class="header">
         <div class="container">
             <div class="header-content">
-                <div class="logo"><?php echo Config::get('APP_NAME', 'IMAP Client'); ?></div>
+                <div class="logo">
+                    <img src="assets/favicon.svg" alt="Logo" class="logo-icon">
+                    <div class="logo-text">
+                        <span class="logo-main"><?php echo Config::get('APP_NAME', 'IMAP Client'); ?></span>
+                        <span class="logo-sub">Cliente de Correo</span>
+                    </div>
+                </div>
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
                     <a href="logout.php" class="logout-btn">Cerrar Sesión</a>

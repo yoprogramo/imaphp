@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" width="120" height="80">
+  <!-- Fondo del sobre con gradiente -->
+  <defs>
+    <linearGradient id="mailGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#667eea;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#764ba2;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="flapGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#764ba2;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#5a67d8;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Sombra del sobre -->
+  <rect x="12" y="22" width="80" height="48" rx="3" ry="3" fill="#000000" opacity="0.1"/>
+  
+  <!-- Cuerpo principal del sobre -->
+  <rect x="10" y="20" width="80" height="48" rx="3" ry="3" fill="url(#mailGradient)" stroke="#5a67d8" stroke-width="1"/>
+  
+  <!-- Solapa del sobre -->
+  <path d="M10 20 L50 45 L90 20" fill="none" stroke="#5a67d8" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M10 20 L50 45 L90 20 L90 23 L50 48 L10 23 Z" fill="url(#flapGradient)"/>
+  
+  <!-- Contenido del sobre (líneas) -->
+  <rect x="20" y="28" width="35" height="2" rx="1" fill="#ffffff" opacity="0.4"/>
+  <rect x="20" y="34" width="28" height="2" rx="1" fill="#ffffff" opacity="0.4"/>
+  <rect x="20" y="40" width="40" height="2" rx="1" fill="#ffffff" opacity="0.4"/>
+  <rect x="20" y="46" width="32" height="2" rx="1" fill="#ffffff" opacity="0.4"/>
+  <rect x="20" y="52" width="25" height="2" rx="1" fill="#ffffff" opacity="0.4"/>
+  
+  <!-- Símbolo @ decorativo -->
+  <circle cx="75" cy="45" r="8" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.3"/>
+  <circle cx="75" cy="45" r="3" fill="#ffffff" opacity="0.3"/>
+  <path d="M83 45 Q83 40 78 40 Q73 40 73 45 Q73 50 78 50 Q81 50 81 47" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.3"/>
+  
+  <!-- Brillo superior */
+  <ellipse cx="35" cy="25" rx="15" ry="3" fill="#ffffff" opacity="0.2"/>
+</svg>
