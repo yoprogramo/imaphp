@@ -19,7 +19,7 @@ if (!$messageId) {
 }
 
 try {
-    $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password']);
+    $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password'], $_SESSION['current_server'] ?? null);
     $imapClient->selectFolder($currentFolder);
     
     // Procesar acciones

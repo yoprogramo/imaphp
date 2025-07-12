@@ -23,7 +23,7 @@ $body = '';
 // Si es una respuesta, cargar datos del mensaje original
 if ($isReply && $replyMessageId) {
     try {
-        $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password']);
+        $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password'], $_SESSION['current_server'] ?? null);
         $imapClient->selectFolder($currentFolder);
         $originalMessage = $imapClient->getMessage($replyMessageId);
         
@@ -71,7 +71,7 @@ if ($_POST) {
         $error = 'Por favor, ingrese una dirección de email válida.';
     } else {
         try {
-            $smtpClient = new SmtpClient($_SESSION['email'], $_SESSION['password']);
+            $smtpClient = new SmtpClient($_SESSION['email'], $_SESSION['password'], $_SESSION['current_server'] ?? null);
             
             // Si el contenido contiene tags HTML, tratarlo como HTML
             if (!$isHtml && (strpos($body, '<') !== false || strpos($body, '>') !== false)) {

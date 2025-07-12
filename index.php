@@ -15,17 +15,19 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 if ($_POST) {
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
+    $serverId = $_POST['server'] ?? Config::getDefaultServer();
     
     if (empty($email) || empty($password)) {
         $error = 'Por favor, complete todos los campos.';
     } else {
         try {
-            $imapClient = new ImapClient($email, $password);
+            $imapClient = new ImapClient($email, $password, $serverId);
             $imapClient->connect();
             
             $_SESSION['logged_in'] = true;
             $_SESSION['email'] = $email;
             $_SESSION['password'] = $password;
+            $_SESSION['current_server'] = $serverId;
             
             header('Location: mailbox.php');
             exit;
@@ -70,6 +72,30 @@ if ($_POST) {
             <?php endif; ?>
             
             <div class="form-group">
+                <label for="server">Servidor:</label>
+                <select id="server" name="server" required>
+                    <?php 
+                    $servers = Config::getServers();
+                    $defaultServer = Config::getDefaultServer();
+                    $selectedServer = $_POST['server'] ?? $defaultServer;
+                    
+                    foreach ($servers as $serverId => $server): 
+                    ?>
+                        <option value="<?php echo htmlspecialchars($serverId); ?>"
+                                <?php echo $serverId === $selectedServer ? 'selected' : ''; ?>
+                                data-imap="<?php echo htmlspecialchars($server['imap']['server']); ?>"
+                                data-port="<?php echo htmlspecialchars($server['imap']['port']); ?>">
+                            <?php echo htmlspecialchars($server['name']); ?>
+                            <?php if ($server['description']): ?>
+                                - <?php echo htmlspecialchars($server['description']); ?>
+                            <?php endif; ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <small id="server-info" class="server-info"></small>
+            </div>
+            
+            <div class="form-group">
                 <label for="email">Email:</label>
                 <input type="email" id="email" name="email" required 
                        value="<?php echo htmlspecialchars($_POST['email'] ?? ''); ?>">
@@ -81,13 +107,28 @@ if ($_POST) {
             </div>
             
             <button type="submit" class="btn">Iniciar Sesión</button>
-            
-            <div class="mt-20 text-center">
-                <small>
-                    Servidor: <?php echo Config::get('IMAP_SERVER'); ?>:<?php echo Config::get('IMAP_PORT'); ?>
-                </small>
-            </div>
         </form>
     </div>
+
+    <script>
+        // Actualizar información del servidor cuando se cambia la selección
+        document.getElementById('server').addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            const serverInfo = document.getElementById('server-info');
+            const imapServer = selectedOption.getAttribute('data-imap');
+            const imapPort = selectedOption.getAttribute('data-port');
+            
+            if (imapServer && imapPort) {
+                serverInfo.textContent = `${imapServer}:${imapPort}`;
+            } else {
+                serverInfo.textContent = 'Configuración desde variables de entorno';
+            }
+        });
+        
+        // Ejecutar al cargar la página
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('server').dispatchEvent(new Event('change'));
+        });
+    </script>
 </body>
 </html>

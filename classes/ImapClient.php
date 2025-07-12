@@ -9,12 +9,20 @@ class ImapClient {
     private $username;
     private $password;
     
-    public function __construct($username, $password) {
-        $this->server = Config::get('IMAP_SERVER');
-        $this->port = Config::get('IMAP_PORT');
-        $this->ssl = Config::get('IMAP_SSL') === 'true';
+    public function __construct($username, $password, $serverId = null) {
+        $this->server = Config::getImapServer();
+        $this->port = Config::getImapPort();
+        $this->ssl = Config::getImapSsl();
         $this->username = $username;
         $this->password = $password;
+        
+        // Si se especifica un servidor, usar su configuración
+        if ($serverId) {
+            Config::setCurrentServer($serverId);
+            $this->server = Config::getImapServer();
+            $this->port = Config::getImapPort();
+            $this->ssl = Config::getImapSsl();
+        }
     }
     
     public function connect() {

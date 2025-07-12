@@ -15,7 +15,7 @@ $page = intval($_GET['page'] ?? 1);
 $isRefresh = isset($_GET['refresh']);
 
 try {
-    $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password']);
+    $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password'], $_SESSION['current_server'] ?? null);
     $imapClient->connect();
     
     // Obtener carpetas

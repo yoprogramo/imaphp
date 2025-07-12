@@ -10,12 +10,20 @@ class SmtpClient {
     private $connection;
     private $timeout = 30;
     
-    public function __construct($username, $password) {
-        $this->server = Config::get('SMTP_SERVER');
-        $this->port = Config::get('SMTP_PORT');
-        $this->secure = Config::get('SMTP_SECURE');
+    public function __construct($username, $password, $serverId = null) {
+        $this->server = Config::getSmtpServer();
+        $this->port = Config::getSmtpPort();
+        $this->secure = Config::getSmtpSecure();
         $this->username = $username;
         $this->password = $password;
+        
+        // Si se especifica un servidor, usar su configuración
+        if ($serverId) {
+            Config::setCurrentServer($serverId);
+            $this->server = Config::getSmtpServer();
+            $this->port = Config::getSmtpPort();
+            $this->secure = Config::getSmtpSecure();
+        }
     }
     
     public function sendMail($to, $subject, $body, $isHtml = false, $replyTo = null) {
