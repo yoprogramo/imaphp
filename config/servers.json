@@ -44,7 +44,7 @@
             }
         },
         "outlook": {
-            "name": "Outlook/Hotmail",
+            "name": "Outlook\/Hotmail",
             "description": "Configuración para cuentas de Microsoft",
             "imap": {
                 "server": "outlook.office365.com",
@@ -81,6 +81,20 @@
             },
             "smtp": {
                 "server": "mail.ejemplo.com",
+                "port": 587,
+                "secure": "tls"
+            }
+        },
+        "biblioetecanet": {
+            "name": "mail.biblioeteca.net",
+            "description": "mail.biblioeteca.net",
+            "imap": {
+                "server": "mail.biblioeteca.net",
+                "port": 993,
+                "ssl": true
+            },
+            "smtp": {
+                "server": "mail.biblioeteca.net",
                 "port": 587,
                 "secure": "tls"
             }
