@@ -327,11 +327,11 @@ try {
                                 <th width="40">
                                     <input type="checkbox" id="header-checkbox" style="display: none;">
                                 </th>
-                                <th>Estado</th>
+                                <th width="50" title="Estado del mensaje">●</th>
                                 <th>De</th>
                                 <th>Asunto</th>
                                 <th>Fecha</th>
-                                <th>Adjuntos</th>
+                                <th width="60" title="Adjuntos">📎</th>
                                 <th width="80">Ver</th>
                             </tr>
                         </thead>
@@ -342,13 +342,19 @@ try {
                                         <input type="checkbox" class="message-checkbox" value="<?php echo $message['id']; ?>">
                                     </td>
                                     <td data-label="Estado">
-                                        <span class="message-status <?php echo !$message['seen'] ? 'unread' : 'read'; ?>">
+                                        <span class="message-status <?php echo !$message['seen'] ? 'unread' : 'read'; ?>" 
+                                              title="<?php echo !$message['seen'] ? 'No leído' : 'Leído'; ?>">
                                             <?php if (!$message['seen']): ?>
-                                                ● No leído
+                                                ●
                                             <?php else: ?>
-                                                ✓ Leído
+                                                ○
                                             <?php endif; ?>
                                         </span>
+                                        <!-- Alternative CSS-based eye icon (uncomment to use):
+                                        <span class="message-status css-eye <?php echo !$message['seen'] ? 'unread' : 'read'; ?>" 
+                                              title="<?php echo !$message['seen'] ? 'No leído' : 'Leído'; ?>">
+                                        </span>
+                                        -->
                                     </td>
                                     <td data-label="De">
                                         <?php echo htmlspecialchars($message['from_name'] ?: $message['from']); ?>
