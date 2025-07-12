@@ -27,6 +27,12 @@ try {
         $imapClient->deleteMessage($messageId);
         header('Location: mailbox.php?folder=' . urlencode($currentFolder));
         exit;
+    } elseif ($_POST['action'] ?? '' === 'mark_read') {
+        $imapClient->markAsRead($messageId);
+        $success = 'Mensaje marcado como leído.';
+    } elseif ($_POST['action'] ?? '' === 'mark_unread') {
+        $imapClient->markAsUnread($messageId);
+        $success = 'Mensaje marcado como no leído.';
     }
     
     $message = $imapClient->getMessage($messageId);
@@ -61,16 +67,18 @@ try {
     <div class="container">
         <div class="main-layout">
             <aside class="sidebar">
-                <a href="mailbox.php?folder=<?php echo urlencode($currentFolder); ?>" class="btn">
-                    ← Volver al buzón
-                </a>
-                
-                <a href="compose.php" class="btn compose-btn">✉ Redactar</a>
-                
-                <?php if ($message): ?>
-                    <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
-                       class="btn btn-success">↩ Responder</a>
-                <?php endif; ?>
+                <div class="btn-group" style="flex-direction: column; width: 100%;">
+                    <a href="mailbox.php?folder=<?php echo urlencode($currentFolder); ?>" class="btn">
+                        ← Volver al buzón
+                    </a>
+                    
+                    <a href="compose.php" class="btn compose-btn">✉ Redactar</a>
+                    
+                    <?php if ($message): ?>
+                        <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
+                           class="btn btn-success">↩ Responder</a>
+                    <?php endif; ?>
+                </div>
             </aside>
 
             <main class="content">
@@ -81,15 +89,34 @@ try {
                     </a>
                 <?php elseif ($message): ?>
                     <div class="message-actions-header">
-                        <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
-                           class="btn btn-sm btn-success">↩ Responder</a>
-                        <form method="POST" style="display: inline;">
-                            <input type="hidden" name="action" value="delete">
-                            <button type="submit" class="btn btn-sm btn-danger" 
-                                    onclick="return confirm('¿Estás seguro de que quieres eliminar este mensaje?')">
-                                🗑 Eliminar
-                            </button>
-                        </form>
+                        <div class="btn-group">
+                            <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
+                               class="btn btn-sm btn-success">↩ Responder</a>
+                               
+                            <?php if (!$message['seen']): ?>
+                                <form method="POST" class="inline-form">
+                                    <input type="hidden" name="action" value="mark_read">
+                                    <button type="submit" class="btn btn-sm btn-read">
+                                        ✓ Marcar como leído
+                                    </button>
+                                </form>
+                            <?php else: ?>
+                                <form method="POST" class="inline-form">
+                                    <input type="hidden" name="action" value="mark_unread">
+                                    <button type="submit" class="btn btn-sm btn-unread">
+                                        ↺ Marcar como no leído
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                            
+                            <form method="POST" class="inline-form">
+                                <input type="hidden" name="action" value="delete">
+                                <button type="submit" class="btn btn-sm btn-danger" 
+                                        onclick="return confirm('¿Estás seguro de que quieres eliminar este mensaje?')">
+                                    🗑 Eliminar
+                                </button>
+                            </form>
+                        </div>
                     </div>
 
                     <div class="message-header">

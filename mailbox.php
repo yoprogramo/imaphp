@@ -12,6 +12,7 @@ $error = '';
 $success = '';
 $currentFolder = $_GET['folder'] ?? 'INBOX';
 $page = intval($_GET['page'] ?? 1);
+$isRefresh = isset($_GET['refresh']);
 
 try {
     $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password']);
@@ -20,11 +21,24 @@ try {
     // Obtener carpetas
     $folders = $imapClient->getFolders();
     
+    // Mostrar mensaje de actualización
+    if ($isRefresh && !isset($_POST['action'])) {
+        $success = 'Lista de mensajes actualizada correctamente.';
+    }
+    
     // Procesar acciones
     if ($_POST['action'] ?? '' === 'delete' && isset($_POST['message_id'])) {
         $imapClient->selectFolder($currentFolder);
         $imapClient->deleteMessage($_POST['message_id']);
         $success = 'Mensaje eliminado correctamente.';
+    } elseif ($_POST['action'] ?? '' === 'mark_read' && isset($_POST['message_id'])) {
+        $imapClient->selectFolder($currentFolder);
+        $imapClient->markAsRead($_POST['message_id']);
+        $success = 'Mensaje marcado como leído.';
+    } elseif ($_POST['action'] ?? '' === 'mark_unread' && isset($_POST['message_id'])) {
+        $imapClient->selectFolder($currentFolder);
+        $imapClient->markAsUnread($_POST['message_id']);
+        $success = 'Mensaje marcado como no leído.';
     }
     
     // Obtener mensajes
@@ -90,7 +104,21 @@ try {
                     <div class="alert alert-success"><?php echo htmlspecialchars($success); ?></div>
                 <?php endif; ?>
 
-                <h2><?php echo htmlspecialchars($currentFolder); ?> (<?php echo $totalMessages; ?> mensajes)</h2>
+                <div class="refresh-container">
+                    <div>
+                        <h2><?php echo htmlspecialchars($currentFolder); ?> (<?php echo $totalMessages; ?> mensajes)</h2>
+                        <span class="last-updated">Última actualización: <?php echo date('d/m/Y H:i:s'); ?></span>
+                    </div>
+                    <div class="refresh-actions">
+                        <a href="?folder=<?php echo urlencode($currentFolder); ?>&page=<?php echo $page; ?>&refresh=1" 
+                           class="btn btn-sm btn-refresh" title="Actualizar lista de mensajes">
+                            🔄 Actualizar
+                        </a>
+                        <a href="compose.php" class="btn btn-sm btn-success">
+                            ✉ Redactar
+                        </a>
+                    </div>
+                </div>
 
                 <?php if (empty($messages)): ?>
                     <p class="text-center mt-20">No hay mensajes en esta carpeta.</p>
@@ -98,6 +126,7 @@ try {
                     <table class="message-list">
                         <thead>
                             <tr>
+                                <th>Estado</th>
                                 <th>De</th>
                                 <th>Asunto</th>
                                 <th>Fecha</th>
@@ -107,7 +136,16 @@ try {
                         </thead>
                         <tbody>
                             <?php foreach ($messages as $message): ?>
-                                <tr class="<?php echo !$message['seen'] ? 'unread' : ''; ?>">
+                                <tr class="<?php echo !$message['seen'] ? 'unread' : 'read'; ?>">
+                                    <td data-label="Estado">
+                                        <span class="message-status <?php echo !$message['seen'] ? 'unread' : 'read'; ?>">
+                                            <?php if (!$message['seen']): ?>
+                                                ● No leído
+                                            <?php else: ?>
+                                                ✓ Leído
+                                            <?php endif; ?>
+                                        </span>
+                                    </td>
                                     <td data-label="De">
                                         <?php echo htmlspecialchars($message['from_name'] ?: $message['from']); ?>
                                     </td>
@@ -124,12 +162,32 @@ try {
                                         <div class="message-actions">
                                             <a href="message.php?folder=<?php echo urlencode($currentFolder); ?>&id=<?php echo $message['id']; ?>" 
                                                class="btn btn-sm">Ver</a>
-                                            <form method="POST" style="display: inline;">
+                                               
+                                            <?php if (!$message['seen']): ?>
+                                                <form method="POST" class="inline-form">
+                                                    <input type="hidden" name="action" value="mark_read">
+                                                    <input type="hidden" name="message_id" value="<?php echo $message['id']; ?>">
+                                                    <button type="submit" class="btn btn-sm btn-read" title="Marcar como leído">
+                                                        ✓ Leído
+                                                    </button>
+                                                </form>
+                                            <?php else: ?>
+                                                <form method="POST" class="inline-form">
+                                                    <input type="hidden" name="action" value="mark_unread">
+                                                    <input type="hidden" name="message_id" value="<?php echo $message['id']; ?>">
+                                                    <button type="submit" class="btn btn-sm btn-unread" title="Marcar como no leído">
+                                                        ↺ No leído
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+                                            
+                                            <form method="POST" class="inline-form">
                                                 <input type="hidden" name="action" value="delete">
                                                 <input type="hidden" name="message_id" value="<?php echo $message['id']; ?>">
                                                 <button type="submit" class="btn btn-sm btn-danger" 
-                                                        onclick="return confirm('¿Estás seguro de que quieres eliminar este mensaje?')">
-                                                    Eliminar
+                                                        onclick="return confirm('¿Estás seguro de que quieres eliminar este mensaje?')"
+                                                        title="Eliminar mensaje">
+                                                    🗑 Eliminar
                                                 </button>
                                             </form>
                                         </div>

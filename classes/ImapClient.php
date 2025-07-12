@@ -125,12 +125,16 @@ class ImapClient {
             'from_name' => isset($header->from[0]->personal) ? $this->decodeHeader($header->from[0]->personal) : '',
             'to' => isset($header->to) ? $this->formatAddresses($header->to) : '',
             'date' => isset($header->date) ? date('d/m/Y H:i:s', strtotime($header->date)) : '',
+            'seen' => $header->Unseen == '' ? true : false,
             'body' => $this->getBody($messageId, $structure),
             'attachments' => $this->getAttachments($messageId, $structure)
         ];
         
-        // Marcar como leído
-        imap_setflag_full($this->connection, $messageId, "\\Seen");
+        // Marcar como leído automáticamente al abrir el mensaje
+        if (!$message['seen']) {
+            imap_setflag_full($this->connection, $messageId, "\\Seen");
+            $message['seen'] = true;
+        }
         
         return $message;
     }
@@ -140,6 +144,36 @@ class ImapClient {
         imap_expunge($this->connection);
     }
     
+    public function markAsRead($messageId) {
+        if (!$this->connection) {
+            throw new Exception('No hay conexión IMAP activa');
+        }
+        
+        // Marcar como leído
+        $result = imap_setflag_full($this->connection, $messageId, "\\Seen");
+        
+        if (!$result) {
+            throw new Exception('No se pudo marcar el mensaje como leído');
+        }
+        
+        return true;
+    }
+    
+    public function markAsUnread($messageId) {
+        if (!$this->connection) {
+            throw new Exception('No hay conexión IMAP activa');
+        }
+        
+        // Marcar como no leído
+        $result = imap_clearflag_full($this->connection, $messageId, "\\Seen");
+        
+        if (!$result) {
+            throw new Exception('No se pudo marcar el mensaje como no leído');
+        }
+        
+        return true;
+    }
+
     private function decodeHeader($header) {
         $decoded = imap_mime_header_decode($header);
         $result = '';
