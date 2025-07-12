@@ -1,0 +1,128 @@
+<?php
+require_once 'config/config.php';
+require_once 'classes/ImapClient.php';
+
+// Verificar autenticación
+if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
+    header('Location: index.php');
+    exit;
+}
+
+$error = '';
+$success = '';
+$currentFolder = $_GET['folder'] ?? 'INBOX';
+$messageId = intval($_GET['id'] ?? 0);
+
+if (!$messageId) {
+    header('Location: mailbox.php?folder=' . urlencode($currentFolder));
+    exit;
+}
+
+try {
+    $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password']);
+    $imapClient->selectFolder($currentFolder);
+    
+    // Procesar acciones
+    if ($_POST['action'] ?? '' === 'delete') {
+        $imapClient->deleteMessage($messageId);
+        header('Location: mailbox.php?folder=' . urlencode($currentFolder));
+        exit;
+    }
+    
+    $message = $imapClient->getMessage($messageId);
+    
+} catch (Exception $e) {
+    $error = 'Error al cargar el mensaje: ' . $e->getMessage();
+    $message = null;
+}
+?>
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?php echo Config::get('APP_NAME', 'IMAP Client'); ?> - Mensaje</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="logo"><?php echo Config::get('APP_NAME', 'IMAP Client'); ?></div>
+                <div class="user-info">
+                    <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
+                    <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="main-layout">
+            <aside class="sidebar">
+                <a href="mailbox.php?folder=<?php echo urlencode($currentFolder); ?>" class="btn">
+                    ← Volver al buzón
+                </a>
+                
+                <a href="compose.php" class="btn compose-btn">✉ Redactar</a>
+                
+                <?php if ($message): ?>
+                    <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
+                       class="btn btn-success">↩ Responder</a>
+                <?php endif; ?>
+            </aside>
+
+            <main class="content">
+                <?php if ($error): ?>
+                    <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>
+                    <a href="mailbox.php?folder=<?php echo urlencode($currentFolder); ?>" class="btn">
+                        Volver al buzón
+                    </a>
+                <?php elseif ($message): ?>
+                    <div class="message-actions-header">
+                        <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
+                           class="btn btn-sm btn-success">↩ Responder</a>
+                        <form method="POST" style="display: inline;">
+                            <input type="hidden" name="action" value="delete">
+                            <button type="submit" class="btn btn-sm btn-danger" 
+                                    onclick="return confirm('¿Estás seguro de que quieres eliminar este mensaje?')">
+                                🗑 Eliminar
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="message-header">
+                        <h2><?php echo htmlspecialchars($message['subject']); ?></h2>
+                        <div class="message-meta">
+                            <strong>De:</strong>
+                            <span><?php echo htmlspecialchars($message['from_name'] ?: $message['from']); ?></span>
+                            
+                            <strong>Para:</strong>
+                            <span><?php echo htmlspecialchars($message['to']); ?></span>
+                            
+                            <strong>Fecha:</strong>
+                            <span><?php echo $message['date']; ?></span>
+                            
+                            <?php if (!empty($message['attachments'])): ?>
+                                <strong>Adjuntos:</strong>
+                                <span>
+                                    <?php foreach ($message['attachments'] as $attachment): ?>
+                                        📎 <?php echo htmlspecialchars($attachment['filename']); ?>
+                                        (<?php echo number_format($attachment['size'] / 1024, 1); ?> KB)
+                                        <br>
+                                    <?php endforeach; ?>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <div class="message-body">
+                        <?php echo $message['body']; ?>
+                    </div>
+                <?php endif; ?>
+            </main>
+        </div>
+    </div>
+</body>
+</html>

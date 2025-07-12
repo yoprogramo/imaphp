@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  imap-client:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    environment:
+      - IMAP_SERVER=${IMAP_SERVER}
+      - IMAP_PORT=${IMAP_PORT:-993}
+      - IMAP_SSL=${IMAP_SSL:-true}
+      - SMTP_SERVER=${SMTP_SERVER}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_SECURE=${SMTP_SECURE:-tls}
+      # Variables de producción
+      - PHP_DISPLAY_ERRORS=Off
+      - PHP_ERROR_REPORTING=E_ERROR
+    # En producción NO montamos el código como volumen
+    # volumes:
+    #   - .:/var/www/html  # ❌ Comentado para producción
+    restart: always
+    labels:
+      - "prod.mode=true"
+      - "traefik.enable=true"  # Si usas Traefik
+    # Configuración adicional de seguridad para producción
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID

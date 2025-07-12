@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  imap-client:
+    image: php:8.2-apache
+    ports:
+      - "8000:80"
+    environment:
+      - IMAP_SERVER=${IMAP_SERVER:-mail.undominio.org}
+      - IMAP_PORT=${IMAP_PORT:-993}
+      - IMAP_SSL=${IMAP_SSL:-true}
+      - SMTP_SERVER=${SMTP_SERVER:-mail.undominio.org}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_SECURE=${SMTP_SECURE:-tls}
+    volumes:
+      - .:/var/www/html
+    working_dir: /var/www/html
+    command: >
+      bash -c "
+      apt-get update && 
+      apt-get install -y libc-client-dev libkrb5-dev libssl-dev && 
+      docker-php-ext-configure imap --with-kerberos --with-imap-ssl && 
+      docker-php-ext-install imap && 
+      a2enmod rewrite && 
+      chown -R www-data:www-data /var/www/html && 
+      chmod -R 755 /var/www/html && 
+      apache2-foreground
+      "
+    restart: unless-stopped

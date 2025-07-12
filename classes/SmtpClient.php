@@ -1,0 +1,181 @@
+<?php
+require_once __DIR__ . '/../config/config.php';
+
+class SmtpClient {
+    private $server;
+    private $port;
+    private $secure;
+    private $username;
+    private $password;
+    private $connection;
+    private $timeout = 30;
+    
+    public function __construct($username, $password) {
+        $this->server = Config::get('SMTP_SERVER');
+        $this->port = Config::get('SMTP_PORT');
+        $this->secure = Config::get('SMTP_SECURE');
+        $this->username = $username;
+        $this->password = $password;
+    }
+    
+    public function sendMail($to, $subject, $body, $isHtml = false, $replyTo = null) {
+        try {
+            $this->connect();
+            $this->authenticate();
+            
+            // Configurar el mensaje
+            $this->sendCommand('MAIL FROM: <' . $this->username . '>');
+            $this->sendCommand('RCPT TO: <' . $to . '>');
+            $this->sendCommand('DATA');
+            
+            // Construir el mensaje completo
+            $message = $this->buildMessage($to, $subject, $body, $isHtml, $replyTo);
+            
+            // Enviar el mensaje
+            $this->sendData($message);
+            $this->sendCommand('.');
+            
+            $this->sendCommand('QUIT');
+            $this->disconnect();
+            
+            return true;
+            
+        } catch (Exception $e) {
+            $this->disconnect();
+            throw new Exception('Error SMTP: ' . $e->getMessage());
+        }
+    }
+    
+    private function connect() {
+        $context = stream_context_create([
+            'ssl' => [
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true
+            ]
+        ]);
+        
+        if ($this->secure === 'ssl') {
+            $server = 'ssl://' . $this->server;
+        } else {
+            $server = $this->server;
+        }
+        
+        $this->connection = stream_socket_client(
+            $server . ':' . $this->port,
+            $errno,
+            $errstr,
+            $this->timeout,
+            STREAM_CLIENT_CONNECT,
+            $context
+        );
+        
+        if (!$this->connection) {
+            throw new Exception("No se pudo conectar al servidor SMTP: $errstr ($errno)");
+        }
+        
+        // Leer respuesta de bienvenida
+        $response = $this->readResponse();
+        if (!$this->isSuccessResponse($response)) {
+            throw new Exception('Error en la conexión SMTP: ' . $response);
+        }
+        
+        // Enviar EHLO
+        $this->sendCommand('EHLO ' . $_SERVER['SERVER_NAME'] ?? 'localhost');
+        
+        // Iniciar TLS si es necesario
+        if ($this->secure === 'tls') {
+            $this->sendCommand('STARTTLS');
+            
+            if (!stream_socket_enable_crypto($this->connection, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+                throw new Exception('No se pudo establecer conexión TLS');
+            }
+            
+            // Enviar EHLO de nuevo después de TLS
+            $this->sendCommand('EHLO ' . $_SERVER['SERVER_NAME'] ?? 'localhost');
+        }
+    }
+    
+    private function authenticate() {
+        // Usar autenticación LOGIN
+        $this->sendCommand('AUTH LOGIN');
+        $this->sendCommand(base64_encode($this->username));
+        $this->sendCommand(base64_encode($this->password));
+    }
+    
+    private function sendCommand($command) {
+        fwrite($this->connection, $command . "\r\n");
+        $response = $this->readResponse();
+        
+        if (!$this->isSuccessResponse($response)) {
+            throw new Exception('Error en comando SMTP "' . $command . '": ' . $response);
+        }
+        
+        return $response;
+    }
+    
+    private function sendData($data) {
+        fwrite($this->connection, $data . "\r\n");
+    }
+    
+    private function readResponse() {
+        $response = '';
+        while (($line = fgets($this->connection, 515)) !== false) {
+            $response .= $line;
+            if (isset($line[3]) && $line[3] === ' ') {
+                break;
+            }
+        }
+        return trim($response);
+    }
+    
+    private function isSuccessResponse($response) {
+        $code = substr($response, 0, 3);
+        return in_array($code, ['220', '221', '235', '250', '334', '354']);
+    }
+    
+    private function buildMessage($to, $subject, $body, $isHtml, $replyTo) {
+        $headers = [];
+        $headers[] = 'From: ' . $this->username;
+        $headers[] = 'To: ' . $to;
+        $headers[] = 'Subject: ' . $this->encodeSubject($subject);
+        $headers[] = 'Reply-To: ' . ($replyTo ?? $this->username);
+        $headers[] = 'Date: ' . date('r');
+        $headers[] = 'Message-ID: <' . uniqid() . '@' . $this->server . '>';
+        $headers[] = 'X-Mailer: Custom SMTP Client PHP/' . phpversion();
+        $headers[] = 'MIME-Version: 1.0';
+        
+        if ($isHtml) {
+            $headers[] = 'Content-Type: text/html; charset=UTF-8';
+        } else {
+            $headers[] = 'Content-Type: text/plain; charset=UTF-8';
+        }
+        
+        $headers[] = 'Content-Transfer-Encoding: 8bit';
+        
+        // Construir el mensaje completo
+        $message = implode("\r\n", $headers) . "\r\n\r\n" . $body;
+        
+        return $message;
+    }
+    
+    private function encodeSubject($subject) {
+        // Codificar el asunto si contiene caracteres no ASCII
+        if (preg_match('/[^\x00-\x7F]/', $subject)) {
+            return '=?UTF-8?B?' . base64_encode($subject) . '?=';
+        }
+        return $subject;
+    }
+    
+    private function disconnect() {
+        if ($this->connection && is_resource($this->connection)) {
+            fclose($this->connection);
+        }
+        $this->connection = null;
+    }
+    
+    public function __destruct() {
+        $this->disconnect();
+    }
+}
+?>
