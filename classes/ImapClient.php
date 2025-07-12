@@ -90,6 +90,9 @@ class ImapClient {
             $header = imap_headerinfo($this->connection, $i);
             $structure = imap_fetchstructure($this->connection, $i);
             
+            // Verificar el estado de leído usando método helper
+            $seen = $this->getMessageSeenStatus($i);
+            
             $message = [
                 'id' => $i,
                 'uid' => imap_uid($this->connection, $i),
@@ -97,7 +100,7 @@ class ImapClient {
                 'from' => isset($header->from[0]) ? $this->decodeHeader($header->from[0]->mailbox . '@' . $header->from[0]->host) : 'Desconocido',
                 'from_name' => isset($header->from[0]->personal) ? $this->decodeHeader($header->from[0]->personal) : '',
                 'date' => isset($header->date) ? date('d/m/Y H:i', strtotime($header->date)) : '',
-                'seen' => $header->Unseen == '' ? true : false,
+                'seen' => $seen,
                 'size' => $header->Size,
                 'attachments' => $this->hasAttachments($structure)
             ];
@@ -117,6 +120,9 @@ class ImapClient {
         $header = imap_headerinfo($this->connection, $messageId);
         $structure = imap_fetchstructure($this->connection, $messageId);
         
+        // Verificar el estado de leído usando método helper
+        $seen = $this->getMessageSeenStatus($messageId);
+        
         $message = [
             'id' => $messageId,
             'uid' => imap_uid($this->connection, $messageId),
@@ -125,14 +131,14 @@ class ImapClient {
             'from_name' => isset($header->from[0]->personal) ? $this->decodeHeader($header->from[0]->personal) : '',
             'to' => isset($header->to) ? $this->formatAddresses($header->to) : '',
             'date' => isset($header->date) ? date('d/m/Y H:i:s', strtotime($header->date)) : '',
-            'seen' => $header->Unseen == '' ? true : false,
+            'seen' => $seen,
             'body' => $this->getBody($messageId, $structure),
             'attachments' => $this->getAttachments($messageId, $structure)
         ];
         
         // Marcar como leído automáticamente al abrir el mensaje
         if (!$message['seen']) {
-            imap_setflag_full($this->connection, $messageId, "\\Seen");
+            $this->markAsRead($messageId);
             $message['seen'] = true;
         }
         
@@ -205,6 +211,15 @@ class ImapClient {
             throw new Exception('No se pudo marcar el mensaje como leído: ' . ($error ?: 'Error desconocido'));
         }
         
+        // Dar tiempo para que el servidor procese el cambio
+        usleep(50000); // 0.05 segundos
+        
+        // Verificar que el cambio se aplicó correctamente
+        $newStatus = $this->getMessageSeenStatus($messageId);
+        if (!$newStatus) {
+            error_log("Warning: Mensaje $messageId puede no haberse marcado como leído correctamente");
+        }
+        
         return true;
     }
     
@@ -246,6 +261,15 @@ class ImapClient {
             throw new Exception('No se pudo marcar el mensaje como no leído: ' . ($error ?: 'Error desconocido'));
         }
         
+        // Dar tiempo para que el servidor procese el cambio
+        usleep(50000); // 0.05 segundos
+        
+        // Verificar que el cambio se aplicó correctamente
+        $newStatus = $this->getMessageSeenStatus($messageId);
+        if ($newStatus) {
+            error_log("Warning: Mensaje $messageId puede no haberse marcado como no leído correctamente");
+        }
+        
         return true;
     }
 
@@ -267,7 +291,7 @@ class ImapClient {
         return [
             'id' => $messageId,
             'uid' => imap_uid($this->connection, $messageId),
-            'seen' => $header->Unseen == '' ? true : false,
+            'seen' => $this->getMessageSeenStatus($messageId),
             'subject' => isset($header->subject) ? $this->decodeHeader($header->subject) : 'Sin asunto'
         ];
     }
@@ -564,6 +588,52 @@ class ImapClient {
             'uidnext' => $info->uidnext,
             'uidvalidity' => $info->uidvalidity
         ];
+    }
+    
+    private function getMessageSeenStatus($messageId) {
+        try {
+            // Limpiar errores previos
+            imap_errors();
+            
+            // Método 1: Usar imap_fetch_overview (más confiable)
+            $overview = imap_fetch_overview($this->connection, $messageId);
+            if (!empty($overview) && isset($overview[0]->seen)) {
+                $seenOverview = $overview[0]->seen == 1;
+                error_log("Debug: Message $messageId overview seen status: " . ($seenOverview ? 'true' : 'false'));
+                return $seenOverview;
+            }
+            
+            // Método 2: Usar imap_status para obtener flags actualizadas
+            $flags = imap_fetch_overview($this->connection, $messageId . ':' . $messageId);
+            if (!empty($flags) && isset($flags[0]->seen)) {
+                $seenFlags = $flags[0]->seen == 1;
+                error_log("Debug: Message $messageId flags seen status: " . ($seenFlags ? 'true' : 'false'));
+                return $seenFlags;
+            }
+            
+            // Método 3: Usar headerinfo como fallback
+            $header = imap_headerinfo($this->connection, $messageId);
+            if (!$header) {
+                error_log("Debug: Message $messageId - no header available");
+                return false; // Si no se puede obtener el header, asumir no leído
+            }
+            
+            // Verificar múltiples propiedades del header
+            $seenHeader = false;
+            if (isset($header->Seen) && $header->Seen == 'Y') {
+                $seenHeader = true;
+            } elseif (isset($header->Unseen) && $header->Unseen == '') {
+                $seenHeader = true;
+            }
+            
+            error_log("Debug: Message $messageId header seen status: " . ($seenHeader ? 'true' : 'false') . 
+                     " (Seen=" . ($header->Seen ?? 'null') . ", Unseen=" . ($header->Unseen ?? 'null') . ")");
+            
+            return $seenHeader;
+        } catch (Exception $e) {
+            error_log("Error al verificar estado de mensaje $messageId: " . $e->getMessage());
+            return false; // En caso de error, asumir no leído
+        }
     }
 }
 ?>

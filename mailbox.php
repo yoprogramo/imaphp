@@ -30,6 +30,7 @@ try {
     $accion = $_POST['action'] ?? '';
     // Procesar acciones
     if ($accion === 'mark_read' && isset($_POST['message_id'])) {
+        error_log('=== MARK AS READ ACTION ===');
         error_log('Marking message as read: ' . $_POST['message_id']);
         try {
             $messageId = intval($_POST['message_id']);
@@ -37,17 +38,24 @@ try {
             
             // Debug: Verificar información del mensaje antes de marcarlo
             $messageInfo = $imapClient->getMessageInfo($messageId);
+            error_log('Message before marking: ID=' . $messageId . ', Seen=' . ($messageInfo['seen'] ? 'true' : 'false') . ', Subject=' . $messageInfo['subject']);
             
             $imapClient->markAsRead($messageId);
             
             // Dar tiempo para que el servidor procese el cambio
-            usleep(100000); // 0.1 segundos
+            usleep(200000); // 0.2 segundos
+            
+            // Verificar después del cambio
+            $messageInfoAfter = $imapClient->getMessageInfo($messageId);
+            error_log('Message after marking: ID=' . $messageId . ', Seen=' . ($messageInfoAfter['seen'] ? 'true' : 'false'));
             
             $success = 'Mensaje "' . htmlspecialchars($messageInfo['subject']) . '" marcado como leído.';
         } catch (Exception $e) {
+            error_log('Error marking as read: ' . $e->getMessage());
             $error = 'Error al marcar como leído: ' . $e->getMessage();
         }
     } elseif ($accion === 'mark_unread' && isset($_POST['message_id'])) {
+        error_log('=== MARK AS UNREAD ACTION ===');
         error_log('Marking message as unread: ' . $_POST['message_id']);
         try {
             $messageId = intval($_POST['message_id']);
@@ -55,14 +63,20 @@ try {
             
             // Debug: Verificar información del mensaje antes de marcarlo
             $messageInfo = $imapClient->getMessageInfo($messageId);
+            error_log('Message before marking: ID=' . $messageId . ', Seen=' . ($messageInfo['seen'] ? 'true' : 'false') . ', Subject=' . $messageInfo['subject']);
             
             $imapClient->markAsUnread($messageId);
             
             // Dar tiempo para que el servidor procese el cambio
-            usleep(100000); // 0.1 segundos
+            usleep(200000); // 0.2 segundos
+            
+            // Verificar después del cambio
+            $messageInfoAfter = $imapClient->getMessageInfo($messageId);
+            error_log('Message after marking: ID=' . $messageId . ', Seen=' . ($messageInfoAfter['seen'] ? 'true' : 'false'));
             
             $success = 'Mensaje "' . htmlspecialchars($messageInfo['subject']) . '" marcado como no leído.';
         } catch (Exception $e) {
+            error_log('Error marking as unread: ' . $e->getMessage());
             $error = 'Error al marcar como no leído: ' . $e->getMessage();
         }
     } elseif ($accion === 'delete' && isset($_POST['message_id'])) {
@@ -233,6 +247,10 @@ try {
                                         <div class="message-actions">
                                             <a href="message.php?folder=<?php echo urlencode($currentFolder); ?>&id=<?php echo $message['id']; ?>" 
                                                class="btn btn-sm">Ver</a>
+                                               
+                                            <!-- Debug link (temporal) -->
+                                            <a href="debug-message.php?folder=<?php echo urlencode($currentFolder); ?>&id=<?php echo $message['id']; ?>" 
+                                               class="btn btn-sm" style="background:#ffc107;color:#000;" title="Debug estado">🔍</a>
                                                
                                             <?php if (!$message['seen']): ?>
                                                 <form method="POST" class="inline-form">
