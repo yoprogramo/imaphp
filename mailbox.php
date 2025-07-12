@@ -28,7 +28,8 @@ try {
     
     error_log(print_r($_POST, true));
     $accion = $_POST['action'] ?? '';
-    // Procesar acciones
+    
+    // Procesar acciones individuales
     if ($accion === 'mark_read' && isset($_POST['message_id'])) {
         error_log('=== MARK AS READ ACTION ===');
         error_log('Marking message as read: ' . $_POST['message_id']);
@@ -107,6 +108,81 @@ try {
             $success = 'Mensaje "' . htmlspecialchars($messageInfo['subject']) . '" movido a "' . htmlspecialchars($targetFolder) . '" correctamente.';
         } catch (Exception $e) {
             $error = 'Error al mover mensaje: ' . $e->getMessage();
+        }
+    }
+    
+    // Procesar acciones masivas
+    elseif (strpos($accion, 'bulk_') === 0 && isset($_POST['message_ids'])) {
+        $messageIds = json_decode($_POST['message_ids'], true);
+        if (!is_array($messageIds) || empty($messageIds)) {
+            $error = 'No se han seleccionado mensajes válidos.';
+        } else {
+            $imapClient->selectFolder($currentFolder);
+            $successCount = 0;
+            $errorCount = 0;
+            $bulkAction = substr($accion, 5); // Remover 'bulk_'
+            
+            foreach ($messageIds as $messageId) {
+                try {
+                    $messageId = intval($messageId);
+                    
+                    switch ($bulkAction) {
+                        case 'mark_read':
+                            $imapClient->markAsRead($messageId);
+                            $successCount++;
+                            break;
+                            
+                        case 'mark_unread':
+                            $imapClient->markAsUnread($messageId);
+                            $successCount++;
+                            break;
+                            
+                        case 'delete':
+                            $imapClient->deleteMessage($messageId);
+                            $successCount++;
+                            break;
+                            
+                        case 'move':
+                            $targetFolder = $_POST['target_folder'] ?? '';
+                            if (empty($targetFolder)) {
+                                throw new Exception('Carpeta de destino no especificada');
+                            }
+                            $imapClient->moveMessage($messageId, $targetFolder);
+                            $successCount++;
+                            break;
+                            
+                        default:
+                            throw new Exception('Acción no válida');
+                    }
+                    
+                    // Pequeña pausa entre operaciones para evitar problemas con el servidor
+                    usleep(50000); // 0.05 segundos
+                    
+                } catch (Exception $e) {
+                    error_log('Error en operación masiva para mensaje ' . $messageId . ': ' . $e->getMessage());
+                    $errorCount++;
+                }
+            }
+            
+            // Mensaje de resultado
+            if ($successCount > 0) {
+                $actionText = [
+                    'mark_read' => 'marcados como leídos',
+                    'mark_unread' => 'marcados como no leídos',
+                    'delete' => 'eliminados',
+                    'move' => 'movidos a "' . htmlspecialchars($_POST['target_folder'] ?? '') . '"'
+                ];
+                
+                $success = $successCount . ' mensaje' . ($successCount !== 1 ? 's' : '') . ' ' . 
+                          ($actionText[$bulkAction] ?? 'procesados') . ' correctamente.';
+                
+                if ($errorCount > 0) {
+                    $success .= ' ' . $errorCount . ' mensaje' . ($errorCount !== 1 ? 's' : '') . ' no pudieron ser procesados.';
+                }
+            } else {
+                $error = 'No se pudo procesar ningún mensaje. ' . 
+                        ($errorCount > 0 ? $errorCount . ' errores encontrados.' : '');
+            }
         }
     }
     
@@ -208,20 +284,63 @@ try {
                 <?php if (empty($messages)): ?>
                     <p class="text-center mt-20">No hay mensajes en esta carpeta.</p>
                 <?php else: ?>
+                    <!-- Barra de acciones -->
+                    <div class="actions-bar">
+                        <div class="selection-info">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="select-all"> Seleccionar todos
+                            </label>
+                            <span id="selection-count" class="selection-count">0 mensajes seleccionados</span>
+                        </div>
+                        
+                        <div class="bulk-actions" id="bulk-actions" style="display: none;">
+                            <button type="button" class="btn btn-sm btn-read" onclick="bulkMarkAsRead()" title="Marcar seleccionados como leídos (Tecla R)">
+                                ✓ Marcar como leído
+                            </button>
+                            <button type="button" class="btn btn-sm btn-unread" onclick="bulkMarkAsUnread()" title="Marcar seleccionados como no leídos (Tecla U)">
+                                ↺ Marcar como no leído
+                            </button>
+                            <select id="bulk-move-folder" class="folder-select" title="Seleccionar carpeta de destino">
+                                <option value="">Mover a...</option>
+                                <?php foreach ($folders as $folderOption): ?>
+                                    <option value="<?php echo htmlspecialchars($folderOption); ?>" 
+                                            <?php echo $folderOption === $currentFolder ? 'disabled' : ''; ?>>
+                                        <?php echo htmlspecialchars($folderOption); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="button" class="btn btn-sm" onclick="bulkMove()" title="Mover seleccionados a la carpeta elegida">
+                                📁 Mover
+                            </button>
+                            <button type="button" class="btn btn-sm btn-danger" onclick="bulkDelete()" title="Eliminar seleccionados (Tecla Supr)">
+                                🗑 Eliminar
+                            </button>
+                            <small class="keyboard-help" title="Atajos: Ctrl+A (seleccionar todo), R (marcar leído), U (marcar no leído), Supr (eliminar)">
+                                ⌨️ Atajos
+                            </small>
+                        </div>
+                    </div>
+
                     <table class="message-list">
                         <thead>
                             <tr>
+                                <th width="40">
+                                    <input type="checkbox" id="header-checkbox" style="display: none;">
+                                </th>
                                 <th>Estado</th>
                                 <th>De</th>
                                 <th>Asunto</th>
                                 <th>Fecha</th>
                                 <th>Adjuntos</th>
-                                <th>Acciones</th>
+                                <th width="80">Ver</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($messages as $message): ?>
-                                <tr class="<?php echo !$message['seen'] ? 'unread' : 'read'; ?>">
+                                <tr class="<?php echo !$message['seen'] ? 'unread' : 'read'; ?>" data-message-id="<?php echo $message['id']; ?>">
+                                    <td>
+                                        <input type="checkbox" class="message-checkbox" value="<?php echo $message['id']; ?>">
+                                    </td>
                                     <td data-label="Estado">
                                         <span class="message-status <?php echo !$message['seen'] ? 'unread' : 'read'; ?>">
                                             <?php if (!$message['seen']): ?>
@@ -243,58 +362,9 @@ try {
                                     <td data-label="Adjuntos">
                                         <?php echo $message['attachments'] ? '📎' : ''; ?>
                                     </td>
-                                    <td data-label="Acciones">
-                                        <div class="message-actions">
-                                            <a href="message.php?folder=<?php echo urlencode($currentFolder); ?>&id=<?php echo $message['id']; ?>" 
-                                               class="btn btn-sm">Ver</a>
-                                               
-                                            <!-- Debug link (temporal) -->
-                                            <a href="debug-message.php?folder=<?php echo urlencode($currentFolder); ?>&id=<?php echo $message['id']; ?>" 
-                                               class="btn btn-sm" style="background:#ffc107;color:#000;" title="Debug estado">🔍</a>
-                                               
-                                            <?php if (!$message['seen']): ?>
-                                                <form method="POST" class="inline-form">
-                                                    <input type="hidden" name="action" value="mark_read">
-                                                    <input type="hidden" name="message_id" value="<?php echo $message['id']; ?>">
-                                                    <button type="submit" class="btn btn-sm btn-read" title="Marcar como leído">
-                                                        ✓ Leído
-                                                    </button>
-                                                </form>
-                                            <?php else: ?>
-                                                <form method="POST" class="inline-form">
-                                                    <input type="hidden" name="action" value="mark_unread">
-                                                    <input type="hidden" name="message_id" value="<?php echo $message['id']; ?>">
-                                                    <button type="submit" class="btn btn-sm btn-unread" title="Marcar como no leído">
-                                                        ↺ No leído
-                                                    </button>
-                                                </form>
-                                            <?php endif; ?>
-                                            
-                                            <form method="POST" class="inline-form">
-                                                <input type="hidden" name="action" value="delete">
-                                                <input type="hidden" name="message_id" value="<?php echo $message['id']; ?>">
-                                                <button type="submit" class="btn btn-sm btn-danger" 
-                                                        onclick="return confirm('¿Estás seguro de que quieres eliminar este mensaje?')"
-                                                        title="Eliminar mensaje">
-                                                    🗑 Eliminar
-                                                </button>
-                                            </form>
-
-                                            <form method="POST" class="inline-form">
-                                                <input type="hidden" name="action" value="move">
-                                                <input type="hidden" name="message_id" value="<?php echo $message['id']; ?>">
-                                                <select name="target_folder" class="folder-select" 
-                                                        onchange="this.form.submit()">
-                                                    <option value="">Mover a...</option>
-                                                    <?php foreach ($folders as $folderOption): ?>
-                                                        <option value="<?php echo htmlspecialchars($folderOption); ?>" 
-                                                                <?php echo $folderOption === $currentFolder ? 'disabled' : ''; ?>>
-                                                            <?php echo htmlspecialchars($folderOption); ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                            </form>
-                                        </div>
+                                    <td data-label="Ver">
+                                        <a href="message.php?folder=<?php echo urlencode($currentFolder); ?>&id=<?php echo $message['id']; ?>" 
+                                           class="btn btn-sm">Ver</a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -330,5 +400,197 @@ try {
             </main>
         </div>
     </div>
+    
+    <script>
+        let selectedMessages = new Set();
+        
+        // Manejar selección individual de mensajes
+        document.addEventListener('DOMContentLoaded', function() {
+            const messageCheckboxes = document.querySelectorAll('.message-checkbox');
+            const selectAllCheckbox = document.getElementById('select-all');
+            const bulkActions = document.getElementById('bulk-actions');
+            const selectionCount = document.getElementById('selection-count');
+            
+            // Manejar cambios en checkboxes individuales
+            messageCheckboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    const messageId = this.value;
+                    if (this.checked) {
+                        selectedMessages.add(messageId);
+                    } else {
+                        selectedMessages.delete(messageId);
+                    }
+                    updateUI();
+                });
+            });
+            
+            // Manejar seleccionar todos
+            selectAllCheckbox.addEventListener('change', function() {
+                messageCheckboxes.forEach(checkbox => {
+                    checkbox.checked = this.checked;
+                    const messageId = checkbox.value;
+                    if (this.checked) {
+                        selectedMessages.add(messageId);
+                    } else {
+                        selectedMessages.delete(messageId);
+                    }
+                });
+                updateUI();
+            });
+            
+            function updateUI() {
+                const count = selectedMessages.size;
+                selectionCount.textContent = `${count} mensaje${count !== 1 ? 's' : ''} seleccionado${count !== 1 ? 's' : ''}`;
+                
+                if (count > 0) {
+                    bulkActions.style.display = 'flex';
+                } else {
+                    bulkActions.style.display = 'none';
+                }
+                
+                // Actualizar estado del checkbox "seleccionar todos"
+                const allChecked = messageCheckboxes.length > 0 && 
+                    Array.from(messageCheckboxes).every(cb => cb.checked);
+                const someChecked = Array.from(messageCheckboxes).some(cb => cb.checked);
+                
+                selectAllCheckbox.checked = allChecked;
+                selectAllCheckbox.indeterminate = someChecked && !allChecked;
+                
+                // Actualizar clases visuales de las filas
+                messageCheckboxes.forEach(checkbox => {
+                    const row = checkbox.closest('tr');
+                    if (checkbox.checked) {
+                        row.classList.add('selected');
+                    } else {
+                        row.classList.remove('selected');
+                    }
+                });
+            }
+        });
+        
+        function getSelectedMessageIds() {
+            return Array.from(selectedMessages);
+        }
+        
+        function bulkMarkAsRead() {
+            const messageIds = getSelectedMessageIds();
+            if (messageIds.length === 0) {
+                alert('Selecciona al menos un mensaje');
+                return;
+            }
+            
+            bulkAction('mark_read', messageIds);
+        }
+        
+        function bulkMarkAsUnread() {
+            const messageIds = getSelectedMessageIds();
+            if (messageIds.length === 0) {
+                alert('Selecciona al menos un mensaje');
+                return;
+            }
+            
+            bulkAction('mark_unread', messageIds);
+        }
+        
+        function bulkMove() {
+            const messageIds = getSelectedMessageIds();
+            const targetFolder = document.getElementById('bulk-move-folder').value;
+            
+            if (messageIds.length === 0) {
+                alert('Selecciona al menos un mensaje');
+                return;
+            }
+            
+            if (!targetFolder) {
+                alert('Selecciona una carpeta de destino');
+                return;
+            }
+            
+            const count = messageIds.length;
+            if (confirm(`¿Mover ${count} mensaje${count !== 1 ? 's' : ''} a "${targetFolder}"?`)) {
+                bulkAction('move', messageIds, targetFolder);
+            }
+        }
+        
+        function bulkDelete() {
+            const messageIds = getSelectedMessageIds();
+            if (messageIds.length === 0) {
+                alert('Selecciona al menos un mensaje');
+                return;
+            }
+            
+            const count = messageIds.length;
+            if (confirm(`¿Eliminar ${count} mensaje${count !== 1 ? 's' : ''}? Esta acción no se puede deshacer.`)) {
+                bulkAction('delete', messageIds);
+            }
+        }
+        
+        function bulkAction(action, messageIds, targetFolder = null) {
+            // Crear formulario dinámico para envío
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.style.display = 'none';
+            
+            // Campo de acción
+            const actionInput = document.createElement('input');
+            actionInput.type = 'hidden';
+            actionInput.name = 'action';
+            actionInput.value = 'bulk_' + action;
+            form.appendChild(actionInput);
+            
+            // IDs de mensajes
+            const idsInput = document.createElement('input');
+            idsInput.type = 'hidden';
+            idsInput.name = 'message_ids';
+            idsInput.value = JSON.stringify(messageIds);
+            form.appendChild(idsInput);
+            
+            // Carpeta de destino (para mover)
+            if (targetFolder) {
+                const folderInput = document.createElement('input');
+                folderInput.type = 'hidden';
+                folderInput.name = 'target_folder';
+                folderInput.value = targetFolder;
+                form.appendChild(folderInput);
+            }
+            
+            document.body.appendChild(form);
+            form.submit();
+        }
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            // Only process shortcuts when not typing in an input
+            if (e.target.tagName.toLowerCase() === 'input' || 
+                e.target.tagName.toLowerCase() === 'textarea' ||
+                e.target.tagName.toLowerCase() === 'select') {
+                return;
+            }
+            
+            // Ctrl+A - Select all
+            if (e.ctrlKey && e.key === 'a') {
+                e.preventDefault();
+                document.getElementById('select-all').click();
+            }
+            
+            // Delete key - Delete selected messages
+            if (e.key === 'Delete' && selectedMessages.size > 0) {
+                e.preventDefault();
+                bulkDelete();
+            }
+            
+            // R key - Mark as read
+            if (e.key === 'r' && selectedMessages.size > 0) {
+                e.preventDefault();
+                bulkMarkAsRead();
+            }
+            
+            // U key - Mark as unread
+            if (e.key === 'u' && selectedMessages.size > 0) {
+                e.preventDefault();
+                bulkMarkAsUnread();
+            }
+        });
+    </script>
 </body>
 </html>
