@@ -611,6 +611,110 @@ form.inline-form .btn {
     border-color: #667eea;
 }
 
+/* Editor Visual HTML - Quill.js */
+.editor-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    gap: 10px;
+}
+
+.editor-controls .btn {
+    margin: 0;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+.editor-mode-indicator {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 8px;
+    border-radius: 3px;
+    color: #495057;
+}
+
+.editor-mode-indicator.visual {
+    background: #d1ecf1;
+    color: #0c5460;
+}
+
+.editor-mode-indicator.text {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+/* Estilos para Quill Editor */
+#quill-editor {
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+}
+
+.ql-editor {
+    min-height: 350px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.ql-toolbar {
+    border-bottom: 1px solid #dee2e6;
+    background: #f8f9fa;
+}
+
+.ql-toolbar .ql-formats {
+    margin-right: 15px;
+}
+
+.ql-snow .ql-tooltip {
+    z-index: 1000;
+}
+
+/* Mejorar el textarea para modo texto */
+#body {
+    min-height: 400px;
+    font-family: 'Courier New', monospace;
+    line-height: 1.5;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    padding: 12px;
+    resize: vertical;
+}
+
+/* Responsive para el editor */
+@media (max-width: 768px) {
+    .editor-controls {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+    
+    .editor-controls .btn {
+        width: 100%;
+        text-align: center;
+    }
+    
+    #quill-editor {
+        height: 300px !important;
+    }
+    
+    .ql-editor {
+        min-height: 250px;
+    }
+    
+    #body {
+        min-height: 300px;
+    }
+    
+    .ql-toolbar {
+        font-size: 12px;
+    }
+}
+
 /* Responsive Design */
 @media (max-width: 768px) {
     .main-layout {
