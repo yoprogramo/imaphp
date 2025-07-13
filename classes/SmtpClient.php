@@ -36,6 +36,10 @@ class SmtpClient {
             
             // Agregar destinatarios principales
             $allRecipients = $this->parseEmailAddresses($to);
+            if (empty($allRecipients)) {
+                throw new Exception("No se encontraron destinatarios válidos en TO: '$to'");
+            }
+            
             foreach ($allRecipients as $email) {
                 $this->sendCommand('RCPT TO: <' . $email . '>');
             }
@@ -230,13 +234,28 @@ class SmtpClient {
     }
 
     protected function parseEmailAddresses($emailString) {
+        if (empty($emailString)) {
+            return [];
+        }
+        
         // Separar por comas y limpiar espacios
         $emails = array_map('trim', explode(',', $emailString));
         $validEmails = [];
         
         foreach ($emails as $email) {
-            if (!empty($email) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $validEmails[] = $email;
+            if (empty($email)) {
+                continue;
+            }
+            
+            // Extraer email de formato "Name <email@domain.com>" o usar email directo
+            if (preg_match('/<([^>]+)>/', $email, $matches)) {
+                $cleanEmail = trim($matches[1]);
+            } else {
+                $cleanEmail = trim($email);
+            }
+            
+            if (!empty($cleanEmail) && filter_var($cleanEmail, FILTER_VALIDATE_EMAIL)) {
+                $validEmails[] = $cleanEmail;
             }
         }
         

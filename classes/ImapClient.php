@@ -138,6 +138,8 @@ class ImapClient {
             'from' => isset($header->from[0]) ? $this->decodeHeader($header->from[0]->mailbox . '@' . $header->from[0]->host) : 'Desconocido',
             'from_name' => isset($header->from[0]->personal) ? $this->decodeHeader($header->from[0]->personal) : '',
             'to' => isset($header->to) ? $this->formatAddresses($header->to) : '',
+            'cc' => isset($header->cc) ? $this->formatAddresses($header->cc) : '',
+            'reply_to' => isset($header->reply_to) ? $this->formatAddresses($header->reply_to) : '',
             'date' => isset($header->date) ? date('d/m/Y H:i:s', strtotime($header->date)) : '',
             'seen' => $seen,
             'body' => $this->getBody($messageId, $structure),

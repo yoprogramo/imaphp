@@ -84,6 +84,37 @@ try {
     <!-- PWA Manifest -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#764ba2">
+    
+    <style>
+        .btn-group .btn-success {
+            margin-right: 5px;
+        }
+        
+        .btn-group .btn-success:last-child {
+            margin-right: 0;
+        }
+        
+        .reply-buttons {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        
+        .reply-buttons .btn {
+            min-width: 100px;
+        }
+        
+        @media (max-width: 768px) {
+            .reply-buttons {
+                flex-direction: column;
+            }
+            
+            .reply-buttons .btn {
+                width: 100%;
+                margin-bottom: 5px;
+            }
+        }
+    </style>
 </head>
 <body>
     <header class="header">
@@ -116,8 +147,13 @@ try {
                     <a href="compose.php" class="btn compose-btn">✉ Redactar</a>
                     
                     <?php if ($message): ?>
-                        <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
-                           class="btn btn-success">↩ Responder</a>
+                        <div class="reply-buttons">
+                            <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
+                               class="btn btn-success" title="Responder solo al remitente">↩ Responder</a>
+                            
+                            <a href="compose.php?reply_all=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
+                               class="btn btn-success" title="Responder a todos los destinatarios">↩ Responder a todos</a>
+                        </div>
                     <?php endif; ?>
                 </div>
             </aside>
@@ -138,8 +174,13 @@ try {
                 <?php elseif ($message): ?>
                     <div class="message-actions-header">
                         <div class="btn-group">
-                            <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
-                               class="btn btn-sm btn-success">↩ Responder</a>
+                            <div class="reply-buttons">
+                                <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
+                                   class="btn btn-sm btn-success" title="Responder solo al remitente">↩ Responder</a>
+                                
+                                <a href="compose.php?reply_all=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 
+                                   class="btn btn-sm btn-success" title="Responder a todos los destinatarios">↩ Todos</a>
+                            </div>
                                
                             <?php if (!$message['seen']): ?>
                                 <form method="POST" class="inline-form">
@@ -195,6 +236,11 @@ try {
                             
                             <strong>Para:</strong>
                             <span><?php echo htmlspecialchars($message['to']); ?></span>
+                            
+                            <?php if (!empty($message['cc'])): ?>
+                                <strong>CC:</strong>
+                                <span><?php echo htmlspecialchars($message['cc']); ?></span>
+                            <?php endif; ?>
                             
                             <strong>Fecha:</strong>
                             <span><?php echo $message['date']; ?></span>

@@ -3,6 +3,31 @@ require_once 'config/config.php';
 require_once 'classes/ImapClient.php';
 require_once 'classes/SmtpClient.php';
 
+// Función helper para parsear direcciones de email
+function parseEmailAddresses($emailString) {
+    if (empty($emailString)) {
+        return [];
+    }
+    
+    $emails = array_map('trim', explode(',', $emailString));
+    $validEmails = [];
+    
+    foreach ($emails as $email) {
+        // Extraer email de formato "Name <email@domain.com>" o usar email directo
+        if (preg_match('/<([^>]+)>/', $email, $matches)) {
+            $cleanEmail = trim($matches[1]);
+        } else {
+            $cleanEmail = trim($email);
+        }
+        
+        if (!empty($cleanEmail) && filter_var($cleanEmail, FILTER_VALIDATE_EMAIL)) {
+            $validEmails[] = $cleanEmail;
+        }
+    }
+    
+    return $validEmails;
+}
+
 // Verificar autenticación
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     header('Location: index.php');
@@ -12,7 +37,8 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
 $error = '';
 $success = '';
 $isReply = isset($_GET['reply']);
-$replyMessageId = intval($_GET['reply'] ?? 0);
+$isReplyAll = isset($_GET['reply_all']);
+$replyMessageId = intval($_GET['reply'] ?? $_GET['reply_all'] ?? 0);
 $currentFolder = $_GET['folder'] ?? 'INBOX';
 
 // Datos por defecto
@@ -23,13 +49,58 @@ $subject = '';
 $body = '';
 
 // Si es una respuesta, cargar datos del mensaje original
-if ($isReply && $replyMessageId) {
+if (($isReply || $isReplyAll) && $replyMessageId) {
     try {
         $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password'], $_SESSION['current_server'] ?? null);
         $imapClient->selectFolder($currentFolder);
         $originalMessage = $imapClient->getMessage($replyMessageId);
         
-        $to = $originalMessage['from'];
+        // Configurar destinatario(s) según el tipo de respuesta
+        if ($isReplyAll) {
+            // Reply All: incluir remitente original y todos los destinatarios CC/TO (excepto el usuario actual)
+            $replyTo = $originalMessage['reply_to'] ?: $originalMessage['from'];
+            $originalTo = $originalMessage['to'];
+            $originalCc = $originalMessage['cc'];
+            $currentUser = $_SESSION['email'];
+            
+            // Procesar direcciones para reply-all
+            $allRecipients = [];
+            
+            // Agregar reply-to o from
+            if (!empty($replyTo)) {
+                $allRecipients[] = $replyTo;
+            }
+            
+            // Procesar TO original (excluir usuario actual)
+            if (!empty($originalTo)) {
+                $toAddresses = parseEmailAddresses($originalTo);
+                foreach ($toAddresses as $addr) {
+                    if (strtolower(trim($addr)) !== strtolower($currentUser) && !in_array($addr, $allRecipients)) {
+                        $allRecipients[] = $addr;
+                    }
+                }
+            }
+            
+            // Configurar TO y CC para reply-all
+            $to = !empty($allRecipients) ? $allRecipients[0] : $replyTo;
+            
+            // El resto va a CC (incluyendo CC original, excluyendo usuario actual)
+            $ccRecipients = array_slice($allRecipients, 1);
+            if (!empty($originalCc)) {
+                $ccAddresses = parseEmailAddresses($originalCc);
+                foreach ($ccAddresses as $addr) {
+                    if (strtolower(trim($addr)) !== strtolower($currentUser) && !in_array($addr, $ccRecipients)) {
+                        $ccRecipients[] = $addr;
+                    }
+                }
+            }
+            $cc = implode(', ', $ccRecipients);
+            
+        } else {
+            // Reply simple: solo al remitente
+            $to = $originalMessage['reply_to'] ?: $originalMessage['from'];
+        }
+        
         $subject = 'Re: ' . preg_replace('/^Re:\s*/', '', $originalMessage['subject']);
         
         // Formatear mensaje original
@@ -139,35 +210,62 @@ if ($_POST) {
     } elseif (empty($to) || empty($subject) || empty($body)) {
         $error = 'Por favor, complete todos los campos obligatorios (Para, Asunto y Mensaje).';
     } else {
-        // Validar direcciones de email
+        // Validar direcciones de email usando la función parseEmailAddresses
         $emailErrors = [];
         
+        // Función helper para validar un campo de email
+        function validateEmailField($fieldValue, $fieldName) {
+            if (empty($fieldValue)) {
+                return [];
+            }
+            
+            $errors = [];
+            $inputEmails = array_map('trim', explode(',', $fieldValue));
+            $validEmails = parseEmailAddresses($fieldValue);
+            
+            // Verificar si hay emails que no pudieron ser parseados (inválidos)
+            foreach ($inputEmails as $inputEmail) {
+                if (empty($inputEmail)) continue;
+                
+                // Extraer el email limpio para comparar
+                $cleanEmail = $inputEmail;
+                if (preg_match('/<([^>]+)>/', $inputEmail, $matches)) {
+                    $cleanEmail = trim($matches[1]);
+                }
+                
+                // Si el email limpio no está en la lista de válidos, es inválido
+                if (!in_array($cleanEmail, $validEmails)) {
+                    $errors[] = "Dirección inválida en '$fieldName': $inputEmail";
+                }
+            }
+            
+            return $errors;
+        }
+        
         // Validar campo TO (obligatorio)
-        $toEmails = array_map('trim', explode(',', $to));
-        foreach ($toEmails as $email) {
-            if (!empty($email) && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $emailErrors[] = "Dirección inválida en 'Para': $email";
+        if (empty($to)) {
+            $emailErrors[] = "El campo 'Para' es obligatorio";
+        } else {
+            $toErrors = validateEmailField($to, 'Para');
+            $emailErrors = array_merge($emailErrors, $toErrors);
+            
+            // Verificar que al menos hay un email válido en TO
+            $validToEmails = parseEmailAddresses($to);
+            if (empty($validToEmails)) {
+                $emailErrors[] = "Debe especificar al menos una dirección válida en 'Para'";
             }
         }
         
         // Validar campo CC (opcional)
         if (!empty($cc)) {
-            $ccEmails = array_map('trim', explode(',', $cc));
-            foreach ($ccEmails as $email) {
-                if (!empty($email) && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    $emailErrors[] = "Dirección inválida en 'CC': $email";
-                }
-            }
+            $ccErrors = validateEmailField($cc, 'CC');
+            $emailErrors = array_merge($emailErrors, $ccErrors);
         }
         
         // Validar campo BCC (opcional)
         if (!empty($bcc)) {
-            $bccEmails = array_map('trim', explode(',', $bcc));
-            foreach ($bccEmails as $email) {
-                if (!empty($email) && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    $emailErrors[] = "Dirección inválida en 'BCC': $email";
-                }
-            }
+            $bccErrors = validateEmailField($bcc, 'BCC');
+            $emailErrors = array_merge($emailErrors, $bccErrors);
         }
         
         if (!empty($emailErrors)) {
@@ -382,14 +480,22 @@ if ($_POST) {
             <aside class="sidebar">
                 <a href="mailbox.php" class="btn">← Volver al buzón</a>
                 
-                <?php if ($isReply): ?>
+                <?php if ($isReply || $isReplyAll): ?>
                     <a href="message.php?folder=<?php echo urlencode($currentFolder); ?>&id=<?php echo $replyMessageId; ?>" 
                        class="btn">Ver mensaje original</a>
                 <?php endif; ?>
             </aside>
 
             <main class="content">
-                <h2><?php echo $isReply ? 'Responder mensaje' : 'Redactar nuevo mensaje'; ?></h2>
+                <h2><?php 
+                    if ($isReplyAll) {
+                        echo 'Responder a todos';
+                    } elseif ($isReply) {
+                        echo 'Responder mensaje'; 
+                    } else {
+                        echo 'Redactar nuevo mensaje';
+                    }
+                ?></h2>
 
                 <?php if ($error): ?>
                     <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>
@@ -406,8 +512,8 @@ if ($_POST) {
                         <label for="to">Para:</label>
                         <input type="text" id="to" name="to" required 
                                value="<?php echo htmlspecialchars($to); ?>"
-                               placeholder="destinatario@ejemplo.com, otro@ejemplo.com">
-                        <small class="form-help">Separe múltiples direcciones con comas</small>
+                               placeholder="email@ejemplo.com, Nombre <email@ejemplo.com>">
+                        <small class="form-help">Separe múltiples direcciones con comas. Formatos: email@ejemplo.com o "Nombre &lt;email@ejemplo.com&gt;"</small>
                         
                         <div class="email-field-toggle">
                             <button type="button" id="toggle-cc" class="toggle-button">+ CC</button>
@@ -420,7 +526,7 @@ if ($_POST) {
                             <label for="cc">CC (Copia):</label>
                             <input type="text" id="cc" name="cc" 
                                    value="<?php echo htmlspecialchars($cc ?? ''); ?>"
-                                   placeholder="copia@ejemplo.com, otra@ejemplo.com">
+                                   placeholder="email@ejemplo.com, Nombre <email@ejemplo.com>">
                             <small class="form-help">Los destinatarios verán estas direcciones</small>
                         </div>
                         
@@ -428,7 +534,7 @@ if ($_POST) {
                             <label for="bcc">BCC (Copia oculta):</label>
                             <input type="text" id="bcc" name="bcc" 
                                    value="<?php echo htmlspecialchars($bcc ?? ''); ?>"
-                                   placeholder="copia.oculta@ejemplo.com">
+                                   placeholder="email@ejemplo.com, Nombre <email@ejemplo.com>">
                             <small class="form-help">Los destinatarios NO verán estas direcciones</small>
                         </div>
                     </div>
@@ -793,13 +899,29 @@ if ($_POST) {
             // Agregar validación en tiempo real para campos de email
             function validateEmailField(inputElement) {
                 inputElement.addEventListener('blur', function() {
-                    const emails = this.value.split(',').map(email => email.trim()).filter(email => email);
+                    const emailValue = this.value.trim();
+                    if (!emailValue) {
+                        this.style.borderColor = '#ced4da';
+                        this.style.boxShadow = 'none';
+                        return;
+                    }
+                    
+                    const emails = emailValue.split(',').map(email => email.trim()).filter(email => email);
                     let hasInvalidEmail = false;
                     
                     for (let email of emails) {
-                        if (email && !isValidEmail(email)) {
-                            hasInvalidEmail = true;
-                            break;
+                        if (email) {
+                            // Extraer email de formato "Name <email@domain.com>"
+                            let cleanEmail = email;
+                            const match = email.match(/<([^>]+)>/);
+                            if (match) {
+                                cleanEmail = match[1].trim();
+                            }
+                            
+                            if (!isValidEmail(cleanEmail)) {
+                                hasInvalidEmail = true;
+                                break;
+                            }
                         }
                     }
                     
