@@ -2,6 +2,7 @@
 require_once 'config/config.php';
 require_once 'classes/ImapClient.php';
 require_once 'classes/SmtpClient.php';
+require_once 'classes/UserProfile.php';
 
 // Función helper para parsear direcciones de email
 function parseEmailAddresses($emailString) {
@@ -40,6 +41,10 @@ $isReply = isset($_GET['reply']);
 $isReplyAll = isset($_GET['reply_all']);
 $replyMessageId = intval($_GET['reply'] ?? $_GET['reply_all'] ?? 0);
 $currentFolder = $_GET['folder'] ?? 'INBOX';
+
+// Cargar perfil de usuario para acceso a contactos
+$userProfile = new UserProfile($_SESSION['email'], $_SESSION['current_server'] ?? null);
+$contacts = $userProfile->getContacts();
 
 // Datos por defecto
 $to = '';
@@ -469,6 +474,8 @@ if ($_POST) {
                 </div>
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
+                    <a href="profile.php" class="profile-btn" title="Ver perfil">👤</a>
+                    <a href="contacts.php" class="profile-btn" title="Gestionar contactos">📇</a>
                     <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
                 </div>
             </div>
@@ -975,6 +982,160 @@ if ($_POST) {
                 }
             }
         });
+        
+        // Autocompletado de contactos
+        const contacts = <?php echo json_encode($contacts); ?>;
+        
+        function setupAutocomplete(inputElement) {
+            const suggestionBox = document.createElement('div');
+            suggestionBox.className = 'autocomplete-suggestions';
+            suggestionBox.style.cssText = `
+                position: absolute;
+                background: white;
+                border: 1px solid #ccc;
+                border-top: none;
+                max-height: 200px;
+                overflow-y: auto;
+                z-index: 1000;
+                width: 100%;
+                box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+                display: none;
+            `;
+            
+            inputElement.parentElement.style.position = 'relative';
+            inputElement.parentElement.appendChild(suggestionBox);
+            
+            inputElement.addEventListener('input', function() {
+                const value = this.value;
+                const cursorPos = this.selectionStart;
+                
+                // Encontrar el último email/parte que se está escribiendo
+                const beforeCursor = value.substring(0, cursorPos);
+                const parts = beforeCursor.split(',');
+                const currentPart = parts[parts.length - 1].trim();
+                
+                if (currentPart.length < 2) {
+                    suggestionBox.style.display = 'none';
+                    return;
+                }
+                
+                // Filtrar contactos que coincidan
+                const matches = contacts.filter(contact => 
+                    contact.name.toLowerCase().includes(currentPart.toLowerCase()) ||
+                    contact.email.toLowerCase().includes(currentPart.toLowerCase())
+                );
+                
+                if (matches.length === 0) {
+                    suggestionBox.style.display = 'none';
+                    return;
+                }
+                
+                // Crear sugerencias
+                suggestionBox.innerHTML = '';
+                matches.slice(0, 5).forEach(contact => {
+                    const suggestion = document.createElement('div');
+                    suggestion.style.cssText = `
+                        padding: 10px;
+                        cursor: pointer;
+                        border-bottom: 1px solid #eee;
+                        display: flex;
+                        justify-content: space-between;
+                    `;
+                    
+                    suggestion.innerHTML = `
+                        <div>
+                            <strong>${escapeHtml(contact.name)}</strong><br>
+                            <small style="color: #666;">${escapeHtml(contact.email)}</small>
+                        </div>
+                    `;
+                    
+                    suggestion.addEventListener('click', function() {
+                        // Reemplazar la parte actual con el contacto seleccionado
+                        const beforeCurrentPart = parts.slice(0, -1).join(', ');
+                        const afterCursor = value.substring(cursorPos);
+                        const replacement = `${contact.name} <${contact.email}>`;
+                        
+                        const newValue = beforeCurrentPart + 
+                                       (beforeCurrentPart ? ', ' : '') + 
+                                       replacement + 
+                                       afterCursor;
+                        
+                        inputElement.value = newValue;
+                        suggestionBox.style.display = 'none';
+                        inputElement.focus();
+                    });
+                    
+                    suggestion.addEventListener('mouseenter', function() {
+                        this.style.backgroundColor = '#f0f0f0';
+                    });
+                    
+                    suggestion.addEventListener('mouseleave', function() {
+                        this.style.backgroundColor = 'white';
+                    });
+                    
+                    suggestionBox.appendChild(suggestion);
+                });
+                
+                suggestionBox.style.display = 'block';
+            });
+            
+            // Ocultar sugerencias al hacer clic fuera
+            document.addEventListener('click', function(e) {
+                if (!inputElement.contains(e.target) && !suggestionBox.contains(e.target)) {
+                    suggestionBox.style.display = 'none';
+                }
+            });
+            
+            // Manejar teclas de navegación
+            inputElement.addEventListener('keydown', function(e) {
+                if (suggestionBox.style.display === 'none') return;
+                
+                const suggestions = suggestionBox.children;
+                let selected = suggestionBox.querySelector('.selected');
+                
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!selected) {
+                        suggestions[0]?.classList.add('selected');
+                        suggestions[0]?.style.setProperty('background-color', '#007bff', 'important');
+                        suggestions[0]?.style.setProperty('color', 'white', 'important');
+                    } else {
+                        selected.classList.remove('selected');
+                        selected.style.backgroundColor = 'white';
+                        selected.style.color = 'black';
+                        const next = selected.nextElementSibling || suggestions[0];
+                        next.classList.add('selected');
+                        next.style.setProperty('background-color', '#007bff', 'important');
+                        next.style.setProperty('color', 'white', 'important');
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (!selected) {
+                        suggestions[suggestions.length - 1]?.classList.add('selected');
+                        suggestions[suggestions.length - 1]?.style.setProperty('background-color', '#007bff', 'important');
+                        suggestions[suggestions.length - 1]?.style.setProperty('color', 'white', 'important');
+                    } else {
+                        selected.classList.remove('selected');
+                        selected.style.backgroundColor = 'white';
+                        selected.style.color = 'black';
+                        const prev = selected.previousElementSibling || suggestions[suggestions.length - 1];
+                        prev.classList.add('selected');
+                        prev.style.setProperty('background-color', '#007bff', 'important');
+                        prev.style.setProperty('color', 'white', 'important');
+                    }
+                } else if (e.key === 'Enter' && selected) {
+                    e.preventDefault();
+                    selected.click();
+                } else if (e.key === 'Escape') {
+                    suggestionBox.style.display = 'none';
+                }
+            });
+        }
+        
+        // Configurar autocompletado en los campos de email
+        setupAutocomplete(document.getElementById('to'));
+        setupAutocomplete(document.getElementById('cc'));
+        setupAutocomplete(document.getElementById('bcc'));
     </script>
 </body>
 </html>

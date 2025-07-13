@@ -70,6 +70,8 @@ $statistics = $userProfile->getStatistics();
                 </div>
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
+                    <a href="profile.php" class="profile-btn" title="Ver perfil">👤</a>
+                    <a href="contacts.php" class="profile-btn" title="Gestionar contactos">📇</a>
                     <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
                 </div>
             </div>

@@ -71,7 +71,8 @@ class UserProfile {
             'statistics' => [
                 'total_logins' => 0,
                 'last_ip' => null
-            ]
+            ],
+            'contacts' => []
         ];
         
         $this->saveProfile();
@@ -184,6 +185,151 @@ class UserProfile {
      */
     public function getProfilePath() {
         return $this->profilePath;
+    }
+    
+    /**
+     * Obtener todos los contactos
+     */
+    public function getContacts() {
+        return $this->profileData['contacts'] ?? [];
+    }
+    
+    /**
+     * Agregar un nuevo contacto
+     */
+    public function addContact($name, $email) {
+        // Validar email
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new Exception('Email inválido');
+        }
+        
+        // Verificar si el contacto ya existe
+        $contacts = $this->getContacts();
+        foreach ($contacts as $contact) {
+            if (strtolower($contact['email']) === strtolower($email)) {
+                // Si existe, actualizar solo el nombre si el nuevo es más completo
+                if (strlen(trim($name)) > strlen(trim($contact['name']))) {
+                    return $this->updateContact($contact['id'], $name, $email);
+                }
+                return true; // Ya existe, no hacer nada
+            }
+        }
+        
+        // Generar ID único
+        $id = uniqid('contact_');
+        
+        $newContact = [
+            'id' => $id,
+            'name' => trim($name),
+            'email' => trim($email),
+            'created_at' => date('Y-m-d H:i:s'),
+            'last_seen' => date('Y-m-d H:i:s')
+        ];
+        
+        $this->profileData['contacts'][] = $newContact;
+        return $this->saveProfile();
+    }
+    
+    /**
+     * Actualizar un contacto existente
+     */
+    public function updateContact($id, $name, $email) {
+        // Validar email
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new Exception('Email inválido');
+        }
+        
+        $contacts = &$this->profileData['contacts'];
+        
+        for ($i = 0; $i < count($contacts); $i++) {
+            if ($contacts[$i]['id'] === $id) {
+                $contacts[$i]['name'] = trim($name);
+                $contacts[$i]['email'] = trim($email);
+                $contacts[$i]['updated_at'] = date('Y-m-d H:i:s');
+                return $this->saveProfile();
+            }
+        }
+        
+        throw new Exception('Contacto no encontrado');
+    }
+    
+    /**
+     * Eliminar un contacto
+     */
+    public function deleteContact($id) {
+        $contacts = &$this->profileData['contacts'];
+        
+        for ($i = 0; $i < count($contacts); $i++) {
+            if ($contacts[$i]['id'] === $id) {
+                array_splice($contacts, $i, 1);
+                return $this->saveProfile();
+            }
+        }
+        
+        throw new Exception('Contacto no encontrado');
+    }
+    
+    /**
+     * Buscar contacto por email
+     */
+    public function findContactByEmail($email) {
+        $contacts = $this->getContacts();
+        foreach ($contacts as $contact) {
+            if (strtolower($contact['email']) === strtolower($email)) {
+                return $contact;
+            }
+        }
+        return null;
+    }
+    
+    /**
+     * Agregar contacto automáticamente desde un mensaje
+     * Extrae nombre y email de cadenas como "John Doe <john@example.com>"
+     */
+    public function autoAddContactFromMessage($fromField) {
+        if (empty($fromField)) {
+            return false;
+        }
+        
+        $name = '';
+        $email = '';
+        
+        // Extraer email y nombre de formato "Name <email@domain.com>"
+        if (preg_match('/(.*?)\s*<([^>]+)>/', $fromField, $matches)) {
+            $name = trim($matches[1], ' "\'');
+            $email = trim($matches[2]);
+        } else {
+            // Es solo un email
+            $email = trim($fromField);
+            $name = explode('@', $email)[0]; // Usar parte local del email como nombre
+        }
+        
+        if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            try {
+                return $this->addContact($name, $email);
+            } catch (Exception $e) {
+                error_log("Error al agregar contacto automáticamente: " . $e->getMessage());
+                return false;
+            }
+        }
+        
+        return false;
+    }
+    
+    /**
+     * Actualizar último contacto visto (para estadísticas)
+     */
+    public function updateContactLastSeen($email) {
+        $contacts = &$this->profileData['contacts'];
+        
+        for ($i = 0; $i < count($contacts); $i++) {
+            if (strtolower($contacts[$i]['email']) === strtolower($email)) {
+                $contacts[$i]['last_seen'] = date('Y-m-d H:i:s');
+                return $this->saveProfile();
+            }
+        }
+        
+        return false;
     }
 }
 ?>

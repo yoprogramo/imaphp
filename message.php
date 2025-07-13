@@ -61,6 +61,18 @@ try {
     
     $message = $imapClient->getMessage($messageId);
     
+    // Agregar automáticamente el contacto del remitente si el mensaje existe
+    if ($message && !empty($message['from'])) {
+        try {
+            $userProfile->autoAddContactFromMessage($message['from']);
+            // También actualizar el último contacto visto si ya existe
+            $userProfile->updateContactLastSeen($message['from']);
+        } catch (Exception $contactError) {
+            // Error al agregar contacto, pero no interrumpir la carga del mensaje
+            error_log("Error al agregar contacto automáticamente: " . $contactError->getMessage());
+        }
+    }
+    
 } catch (Exception $e) {
     $error = 'Error al cargar el mensaje: ' . $e->getMessage();
     $message = null;
@@ -130,6 +142,7 @@ try {
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
                     <a href="profile.php" class="profile-btn" title="Ver perfil">👤</a>
+                    <a href="contacts.php" class="profile-btn" title="Gestionar contactos">📇</a>
                     <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
                 </div>
             </div>

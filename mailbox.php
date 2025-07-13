@@ -201,6 +201,20 @@ try {
     $totalPages = $result['pages'];
     $totalMessages = $result['total'];
     
+    // Agregar automáticamente contactos de los remitentes en la vista actual
+    if (!empty($messages)) {
+        foreach ($messages as $message) {
+            if (!empty($message['from'])) {
+                try {
+                    $userProfile->autoAddContactFromMessage($message['from']);
+                } catch (Exception $contactError) {
+                    // Error al agregar contacto, pero no interrumpir la carga de mensajes
+                    error_log("Error al agregar contacto automáticamente: " . $contactError->getMessage());
+                }
+            }
+        }
+    }
+    
 } catch (Exception $e) {
     $error = 'Error al conectar con el servidor: ' . $e->getMessage();
     $folders = [];
@@ -241,6 +255,7 @@ try {
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
                     <a href="profile.php" class="profile-btn" title="Ver perfil">👤</a>
+                    <a href="contacts.php" class="profile-btn" title="Gestionar contactos">📇</a>
                     <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
                 </div>
             </div>
