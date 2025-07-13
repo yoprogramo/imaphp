@@ -26,18 +26,40 @@ class SmtpClient {
         }
     }
     
-    public function sendMail($to, $subject, $body, $isHtml = false, $replyTo = null, $attachments = []) {
+    public function sendMail($to, $subject, $body, $isHtml = false, $replyTo = null, $attachments = [], $cc = '', $bcc = '') {
         try {
             $this->connect();
             $this->authenticate();
             
             // Configurar el mensaje
             $this->sendCommand('MAIL FROM: <' . $this->username . '>');
-            $this->sendCommand('RCPT TO: <' . $to . '>');
+            
+            // Agregar destinatarios principales
+            $allRecipients = $this->parseEmailAddresses($to);
+            foreach ($allRecipients as $email) {
+                $this->sendCommand('RCPT TO: <' . $email . '>');
+            }
+            
+            // Agregar destinatarios CC
+            if (!empty($cc)) {
+                $ccRecipients = $this->parseEmailAddresses($cc);
+                foreach ($ccRecipients as $email) {
+                    $this->sendCommand('RCPT TO: <' . $email . '>');
+                }
+            }
+            
+            // Agregar destinatarios BCC
+            if (!empty($bcc)) {
+                $bccRecipients = $this->parseEmailAddresses($bcc);
+                foreach ($bccRecipients as $email) {
+                    $this->sendCommand('RCPT TO: <' . $email . '>');
+                }
+            }
+            
             $this->sendCommand('DATA');
             
             // Construir el mensaje completo
-            $message = $this->buildMessage($to, $subject, $body, $isHtml, $replyTo, $attachments);
+            $message = $this->buildMessage($to, $subject, $body, $isHtml, $replyTo, $attachments, $cc, $bcc);
             
             // Enviar el mensaje
             $this->sendData($message);
@@ -142,10 +164,16 @@ class SmtpClient {
         return in_array($code, ['220', '221', '235', '250', '334', '354']);
     }
     
-    private function buildMessage($to, $subject, $body, $isHtml, $replyTo, $attachments = []) {
+    private function buildMessage($to, $subject, $body, $isHtml, $replyTo, $attachments = [], $cc = '', $bcc = '') {
         $headers = [];
         $headers[] = 'From: ' . $this->username;
         $headers[] = 'To: ' . $to;
+        
+        // Agregar cabeceras CC si existen (BCC no se incluye en las cabeceras)
+        if (!empty($cc)) {
+            $headers[] = 'Cc: ' . $cc;
+        }
+        
         $headers[] = 'Subject: ' . $this->encodeSubject($subject);
         $headers[] = 'Reply-To: ' . ($replyTo ?? $this->username);
         $headers[] = 'Date: ' . date('r');
@@ -199,6 +227,20 @@ class SmtpClient {
         }
         
         return $message;
+    }
+
+    protected function parseEmailAddresses($emailString) {
+        // Separar por comas y limpiar espacios
+        $emails = array_map('trim', explode(',', $emailString));
+        $validEmails = [];
+        
+        foreach ($emails as $email) {
+            if (!empty($email) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $validEmails[] = $email;
+            }
+        }
+        
+        return $validEmails;
     }
     
     private function encodeSubject($subject) {

@@ -17,6 +17,8 @@ $currentFolder = $_GET['folder'] ?? 'INBOX';
 
 // Datos por defecto
 $to = '';
+$cc = '';
+$bcc = '';
 $subject = '';
 $body = '';
 
@@ -61,6 +63,8 @@ if ($isReply && $replyMessageId) {
 // Procesar envío
 if ($_POST) {
     $to = trim($_POST['to'] ?? '');
+    $cc = trim($_POST['cc'] ?? '');
+    $bcc = trim($_POST['bcc'] ?? '');
     $subject = trim($_POST['subject'] ?? '');
     $body = $_POST['body'] ?? '';
     $isHtml = isset($_POST['is_html']) && $_POST['is_html'] === 'true';
@@ -133,41 +137,78 @@ if ($_POST) {
     if (!empty($uploadErrors)) {
         $error = implode('<br>', $uploadErrors);
     } elseif (empty($to) || empty($subject) || empty($body)) {
-        $error = 'Por favor, complete todos los campos.';
-    } elseif (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
-        $error = 'Por favor, ingrese una dirección de email válida.';
+        $error = 'Por favor, complete todos los campos obligatorios (Para, Asunto y Mensaje).';
     } else {
-        try {
-            $smtpClient = new SmtpClient($_SESSION['email'], $_SESSION['password'], $_SESSION['current_server'] ?? null);
-            
-            // Si el contenido contiene tags HTML, tratarlo como HTML
-            if (!$isHtml && (strpos($body, '<') !== false || strpos($body, '>') !== false)) {
-                $isHtml = true;
+        // Validar direcciones de email
+        $emailErrors = [];
+        
+        // Validar campo TO (obligatorio)
+        $toEmails = array_map('trim', explode(',', $to));
+        foreach ($toEmails as $email) {
+            if (!empty($email) && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $emailErrors[] = "Dirección inválida en 'Para': $email";
             }
-            
-            $smtpClient->sendMail($to, $subject, $body, $isHtml, null, $attachments);
-            
-            $attachmentInfo = !empty($attachments) ? ' con ' . count($attachments) . ' archivo(s) adjunto(s)' : '';
-            $success = 'Mensaje enviado correctamente vía SMTP' . ($isHtml ? ' (formato HTML)' : ' (texto plano)') . $attachmentInfo . '.';
-            
-            // Limpiar archivos temporales después del envío exitoso
-            foreach ($attachments as $attachment) {
-                if (file_exists($attachment['path'])) {
-                    unlink($attachment['path']);
+        }
+        
+        // Validar campo CC (opcional)
+        if (!empty($cc)) {
+            $ccEmails = array_map('trim', explode(',', $cc));
+            foreach ($ccEmails as $email) {
+                if (!empty($email) && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $emailErrors[] = "Dirección inválida en 'CC': $email";
                 }
             }
-            
-            $to = '';
-            $subject = '';
-            $body = '';
-        } catch (Exception $e) {
-            $error = 'Error SMTP al enviar el mensaje: ' . $e->getMessage();
-            error_log('SMTP Error: ' . $e->getMessage()); // Log para debugging
-            
-            // Limpiar archivos temporales en caso de error
-            foreach ($attachments as $attachment) {
-                if (file_exists($attachment['path'])) {
-                    unlink($attachment['path']);
+        }
+        
+        // Validar campo BCC (opcional)
+        if (!empty($bcc)) {
+            $bccEmails = array_map('trim', explode(',', $bcc));
+            foreach ($bccEmails as $email) {
+                if (!empty($email) && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $emailErrors[] = "Dirección inválida en 'BCC': $email";
+                }
+            }
+        }
+        
+        if (!empty($emailErrors)) {
+            $error = implode('<br>', $emailErrors);
+        } else {
+            try {
+                $smtpClient = new SmtpClient($_SESSION['email'], $_SESSION['password'], $_SESSION['current_server'] ?? null);
+                
+                // Si el contenido contiene tags HTML, tratarlo como HTML
+                if (!$isHtml && (strpos($body, '<') !== false || strpos($body, '>') !== false)) {
+                    $isHtml = true;
+                }
+                
+                $smtpClient->sendMail($to, $subject, $body, $isHtml, null, $attachments, $cc, $bcc);
+                
+                $attachmentInfo = !empty($attachments) ? ' con ' . count($attachments) . ' archivo(s) adjunto(s)' : '';
+                $ccInfo = !empty($cc) ? ' y copia a ' . $cc : '';
+                $bccInfo = !empty($bcc) ? ' con copia oculta' : '';
+                $success = 'Mensaje enviado correctamente vía SMTP' . ($isHtml ? ' (formato HTML)' : ' (texto plano)') . $attachmentInfo . $ccInfo . $bccInfo . '.';
+                
+                // Limpiar archivos temporales después del envío exitoso
+                foreach ($attachments as $attachment) {
+                    if (file_exists($attachment['path'])) {
+                        unlink($attachment['path']);
+                    }
+                }
+                
+                $to = '';
+                $cc = '';
+                $bcc = '';
+                $subject = '';
+                $body = '';
+            } catch (Exception $e) {
+                $error = 'Error SMTP al enviar el mensaje: ' . $e->getMessage();
+                error_log('SMTP Error: ' . $e->getMessage()); // Log para debugging
+                
+                // Limpiar archivos temporales en caso de error
+                foreach ($attachments as $attachment) {
+                    if (file_exists($attachment['path'])) {
+                        unlink($attachment['path']);
+                    }
                 }
             }
         }
@@ -264,6 +305,57 @@ if ($_POST) {
             border-color: #007bff !important;
             background-color: #e3f2fd !important;
         }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .form-group input[type="text"],
+        .form-group input[type="email"] {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+        
+        .form-group input[type="text"]:focus,
+        .form-group input[type="email"]:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+        }
+        
+        .email-field-toggle {
+            margin-top: 10px;
+        }
+        
+        .toggle-button {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 4px 8px;
+            font-size: 0.85em;
+            color: #6c757d;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: background-color 0.2s;
+        }
+        
+        .toggle-button:hover {
+            background: #e9ecef;
+        }
+        
+        .cc-bcc-fields {
+            margin-top: 10px;
+        }
     </style>
 </head>
 <body>
@@ -312,8 +404,33 @@ if ($_POST) {
                     
                     <div class="form-group">
                         <label for="to">Para:</label>
-                        <input type="email" id="to" name="to" required 
-                               value="<?php echo htmlspecialchars($to); ?>">
+                        <input type="text" id="to" name="to" required 
+                               value="<?php echo htmlspecialchars($to); ?>"
+                               placeholder="destinatario@ejemplo.com, otro@ejemplo.com">
+                        <small class="form-help">Separe múltiples direcciones con comas</small>
+                        
+                        <div class="email-field-toggle">
+                            <button type="button" id="toggle-cc" class="toggle-button">+ CC</button>
+                            <button type="button" id="toggle-bcc" class="toggle-button">+ BCC</button>
+                        </div>
+                    </div>
+                    
+                    <div class="cc-bcc-fields">
+                        <div class="form-group" id="cc-field" style="display: none;">
+                            <label for="cc">CC (Copia):</label>
+                            <input type="text" id="cc" name="cc" 
+                                   value="<?php echo htmlspecialchars($cc ?? ''); ?>"
+                                   placeholder="copia@ejemplo.com, otra@ejemplo.com">
+                            <small class="form-help">Los destinatarios verán estas direcciones</small>
+                        </div>
+                        
+                        <div class="form-group" id="bcc-field" style="display: none;">
+                            <label for="bcc">BCC (Copia oculta):</label>
+                            <input type="text" id="bcc" name="bcc" 
+                                   value="<?php echo htmlspecialchars($bcc ?? ''); ?>"
+                                   placeholder="copia.oculta@ejemplo.com">
+                            <small class="form-help">Los destinatarios NO verán estas direcciones</small>
+                        </div>
                     </div>
                     
                     <div class="form-group">
@@ -504,6 +621,41 @@ if ($_POST) {
         document.getElementById('toggle-editor').addEventListener('click', toggleEditorMode);
         document.getElementById('templates-btn').addEventListener('click', showTemplates);
         
+        // Manejar toggle de campos CC y BCC
+        document.getElementById('toggle-cc').addEventListener('click', function() {
+            const ccField = document.getElementById('cc-field');
+            const button = this;
+            
+            if (ccField.style.display === 'none') {
+                ccField.style.display = 'block';
+                button.textContent = '- CC';
+                button.style.background = '#e9ecef';
+                document.getElementById('cc').focus();
+            } else {
+                ccField.style.display = 'none';
+                button.textContent = '+ CC';
+                button.style.background = '#f8f9fa';
+                document.getElementById('cc').value = '';
+            }
+        });
+        
+        document.getElementById('toggle-bcc').addEventListener('click', function() {
+            const bccField = document.getElementById('bcc-field');
+            const button = this;
+            
+            if (bccField.style.display === 'none') {
+                bccField.style.display = 'block';
+                button.textContent = '- BCC';
+                button.style.background = '#e9ecef';
+                document.getElementById('bcc').focus();
+            } else {
+                bccField.style.display = 'none';
+                button.textContent = '+ BCC';
+                button.style.background = '#f8f9fa';
+                document.getElementById('bcc').value = '';
+            }
+        });
+        
         // Manejar adjuntos
         const attachmentInput = document.getElementById('attachments');
         
@@ -625,6 +777,55 @@ if ($_POST) {
             
             document.getElementById('is_html').value = 'true';
             updateModeIndicator();
+            
+            // Mostrar campos CC/BCC si tienen valores
+            const ccInput = document.getElementById('cc');
+            const bccInput = document.getElementById('bcc');
+            
+            if (ccInput.value.trim()) {
+                document.getElementById('toggle-cc').click();
+            }
+            
+            if (bccInput.value.trim()) {
+                document.getElementById('toggle-bcc').click();
+            }
+            
+            // Agregar validación en tiempo real para campos de email
+            function validateEmailField(inputElement) {
+                inputElement.addEventListener('blur', function() {
+                    const emails = this.value.split(',').map(email => email.trim()).filter(email => email);
+                    let hasInvalidEmail = false;
+                    
+                    for (let email of emails) {
+                        if (email && !isValidEmail(email)) {
+                            hasInvalidEmail = true;
+                            break;
+                        }
+                    }
+                    
+                    if (hasInvalidEmail) {
+                        this.style.borderColor = '#dc3545';
+                        this.style.boxShadow = '0 0 0 2px rgba(220, 53, 69, 0.25)';
+                    } else {
+                        this.style.borderColor = '#28a745';
+                        this.style.boxShadow = '0 0 0 2px rgba(40, 167, 69, 0.25)';
+                    }
+                });
+                
+                inputElement.addEventListener('focus', function() {
+                    this.style.borderColor = '#007bff';
+                    this.style.boxShadow = '0 0 0 2px rgba(0, 123, 255, 0.25)';
+                });
+            }
+            
+            function isValidEmail(email) {
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                return emailRegex.test(email);
+            }
+            
+            validateEmailField(document.getElementById('to'));
+            validateEmailField(document.getElementById('cc'));
+            validateEmailField(document.getElementById('bcc'));
         });
 
         // Manejar envío del formulario
