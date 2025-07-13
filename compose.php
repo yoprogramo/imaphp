@@ -136,6 +136,25 @@ if (($isReply || $isReplyAll) && $replyMessageId) {
     }
 }
 
+// Agregar firma automáticamente si está habilitada
+$signatureHtml = $userProfile->getSignatureHtml(!$isReply && !$isReplyAll);
+if (!empty($signatureHtml) && empty($_POST)) { // Solo en carga inicial, no al procesar formulario
+    if (empty($body)) {
+        // Mensaje nuevo
+        $body = $signatureHtml;
+    } else {
+        // Respuesta - agregar firma al inicio
+        if (strpos($body, '<') !== false) {
+            // Es HTML
+            $body = $signatureHtml . "<br><br>" . $body;
+        } else {
+            // Es texto plano, convertir firma de HTML a texto
+            $signatureText = strip_tags(str_replace(['<br>', '<br/>', '<br />'], "\n", $signatureHtml));
+            $body = $signatureText . "\n\n" . $body;
+        }
+    }
+}
+
 // Procesar envío
 if ($_POST) {
     $to = trim($_POST['to'] ?? '');

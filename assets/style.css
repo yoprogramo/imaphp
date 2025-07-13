@@ -1255,6 +1255,15 @@ select option {
     background-color: #0056b3;
 }
 
+.btn-info {
+    background-color: #17a2b8;
+    color: white;
+}
+
+.btn-info:hover {
+    background-color: #138496;
+}
+
 /* Alert Styles for Messages */
 .alert {
     padding: 12px 15px;
@@ -1455,5 +1464,34 @@ select option {
         flex: 1;
         text-align: center;
         min-width: 0;
+    }
+}
+
+/* Signature buttons styling */
+.signature-buttons {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.signature-buttons .btn {
+    flex-shrink: 0;
+}
+
+/* Responsive adjustments for signature buttons */
+@media (max-width: 480px) {
+    .signature-buttons {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .signature-buttons .btn {
+        width: 100%;
+        margin-bottom: 5px;
+    }
+    
+    .signature-buttons .btn:last-child {
+        margin-bottom: 0;
     }
 }

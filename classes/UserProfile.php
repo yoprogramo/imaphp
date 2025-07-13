@@ -66,13 +66,21 @@ class UserProfile {
             'preferences' => [
                 'messages_per_page' => 20,
                 'auto_mark_read' => true,
-                'show_preview' => true
+                'show_preview' => true,
+                'use_signature_new' => true,
+                'use_signature_reply' => true
             ],
             'statistics' => [
                 'total_logins' => 0,
                 'last_ip' => null
             ],
-            'contacts' => []
+            'contacts' => [],
+            'signature' => [
+                'html' => '',
+                'enabled' => false,
+                'created_at' => null,
+                'updated_at' => null
+            ]
         ];
         
         $this->saveProfile();
@@ -330,6 +338,67 @@ class UserProfile {
         }
         
         return false;
+    }
+    
+    /**
+     * Obtener la firma del usuario
+     */
+    public function getSignature() {
+        return $this->profileData['signature'] ?? [
+            'html' => '',
+            'enabled' => false,
+            'created_at' => null,
+            'updated_at' => null
+        ];
+    }
+    
+    /**
+     * Actualizar la firma del usuario
+     */
+    public function updateSignature($html, $enabled = true) {
+        $currentSignature = $this->getSignature();
+        
+        $this->profileData['signature'] = [
+            'html' => $html,
+            'enabled' => $enabled,
+            'created_at' => $currentSignature['created_at'] ?: date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s')
+        ];
+        
+        return $this->saveProfile();
+    }
+    
+    /**
+     * Obtener la firma como HTML si está habilitada
+     */
+    public function getSignatureHtml($forNewMessage = true) {
+        $signature = $this->getSignature();
+        
+        if (!$signature['enabled'] || empty($signature['html'])) {
+            return '';
+        }
+        
+        // Verificar preferencias de uso de firma
+        $useInNew = $this->getPreference('use_signature_new', true);
+        $useInReply = $this->getPreference('use_signature_reply', true);
+        
+        if ($forNewMessage && !$useInNew) {
+            return '';
+        }
+        
+        if (!$forNewMessage && !$useInReply) {
+            return '';
+        }
+        
+        return $signature['html'];
+    }
+    
+    /**
+     * Verificar si la firma está habilitada
+     */
+    public function isSignatureEnabled() {
+        $signature = $this->getSignature();
+        return $signature['enabled'] && !empty($signature['html']);
     }
 }
 ?>
