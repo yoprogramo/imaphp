@@ -16,6 +16,7 @@ README*.md
 *.log
 *.tmp
 *.temp
+uploads/*
 
 # Datos de usuario (se montan como volumen)
 data/*

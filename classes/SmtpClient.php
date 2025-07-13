@@ -26,7 +26,7 @@ class SmtpClient {
         }
     }
     
-    public function sendMail($to, $subject, $body, $isHtml = false, $replyTo = null) {
+    public function sendMail($to, $subject, $body, $isHtml = false, $replyTo = null, $attachments = []) {
         try {
             $this->connect();
             $this->authenticate();
@@ -37,7 +37,7 @@ class SmtpClient {
             $this->sendCommand('DATA');
             
             // Construir el mensaje completo
-            $message = $this->buildMessage($to, $subject, $body, $isHtml, $replyTo);
+            $message = $this->buildMessage($to, $subject, $body, $isHtml, $replyTo, $attachments);
             
             // Enviar el mensaje
             $this->sendData($message);
@@ -142,7 +142,7 @@ class SmtpClient {
         return in_array($code, ['220', '221', '235', '250', '334', '354']);
     }
     
-    private function buildMessage($to, $subject, $body, $isHtml, $replyTo) {
+    private function buildMessage($to, $subject, $body, $isHtml, $replyTo, $attachments = []) {
         $headers = [];
         $headers[] = 'From: ' . $this->username;
         $headers[] = 'To: ' . $to;
@@ -153,16 +153,50 @@ class SmtpClient {
         $headers[] = 'X-Mailer: Custom SMTP Client PHP/' . phpversion();
         $headers[] = 'MIME-Version: 1.0';
         
-        if ($isHtml) {
-            $headers[] = 'Content-Type: text/html; charset=UTF-8';
+        // Si hay adjuntos, usar multipart/mixed
+        if (!empty($attachments)) {
+            $boundary = 'boundary_' . uniqid();
+            $headers[] = 'Content-Type: multipart/mixed; boundary="' . $boundary . '"';
+            
+            $message = implode("\r\n", $headers) . "\r\n\r\n";
+            $message .= "This is a multi-part message in MIME format.\r\n\r\n";
+            
+            // Parte del contenido del mensaje
+            $message .= "--" . $boundary . "\r\n";
+            if ($isHtml) {
+                $message .= "Content-Type: text/html; charset=UTF-8\r\n";
+            } else {
+                $message .= "Content-Type: text/plain; charset=UTF-8\r\n";
+            }
+            $message .= "Content-Transfer-Encoding: 8bit\r\n\r\n";
+            $message .= $body . "\r\n\r\n";
+            
+            // Agregar adjuntos
+            foreach ($attachments as $attachment) {
+                if (file_exists($attachment['path'])) {
+                    $message .= "--" . $boundary . "\r\n";
+                    $message .= "Content-Type: " . $attachment['type'] . "; name=\"" . $attachment['name'] . "\"\r\n";
+                    $message .= "Content-Transfer-Encoding: base64\r\n";
+                    $message .= "Content-Disposition: attachment; filename=\"" . $attachment['name'] . "\"\r\n\r\n";
+                    
+                    $fileContent = file_get_contents($attachment['path']);
+                    $message .= chunk_split(base64_encode($fileContent)) . "\r\n";
+                }
+            }
+            
+            $message .= "--" . $boundary . "--\r\n";
+            
         } else {
-            $headers[] = 'Content-Type: text/plain; charset=UTF-8';
+            // Mensaje simple sin adjuntos
+            if ($isHtml) {
+                $headers[] = 'Content-Type: text/html; charset=UTF-8';
+            } else {
+                $headers[] = 'Content-Type: text/plain; charset=UTF-8';
+            }
+            $headers[] = 'Content-Transfer-Encoding: 8bit';
+            
+            $message = implode("\r\n", $headers) . "\r\n\r\n" . $body;
         }
-        
-        $headers[] = 'Content-Transfer-Encoding: 8bit';
-        
-        // Construir el mensaje completo
-        $message = implode("\r\n", $headers) . "\r\n\r\n" . $body;
         
         return $message;
     }

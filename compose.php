@@ -65,7 +65,74 @@ if ($_POST) {
     $body = $_POST['body'] ?? '';
     $isHtml = isset($_POST['is_html']) && $_POST['is_html'] === 'true';
     
-    if (empty($to) || empty($subject) || empty($body)) {
+    // Procesar archivos adjuntos
+    $attachments = [];
+    $uploadErrors = [];
+    
+    if (!empty($_FILES['attachments']['name'][0])) {
+        $uploadDir = __DIR__ . '/uploads/';
+        
+        // Asegurar que el directorio existe
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+        
+        $maxFileSize = 2 * 1024 * 1024; // 2MB máximo por archivo (límite de PHP)
+        $allowedTypes = [
+            'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+            'application/pdf', 'application/msword', 
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'text/plain', 'text/csv',
+            'application/zip', 'application/x-zip-compressed'
+        ];
+        
+        for ($i = 0; $i < count($_FILES['attachments']['name']); $i++) {
+            if ($_FILES['attachments']['error'][$i] === UPLOAD_ERR_OK) {
+                $fileName = $_FILES['attachments']['name'][$i];
+                $fileSize = $_FILES['attachments']['size'][$i];
+                $fileType = $_FILES['attachments']['type'][$i];
+                $fileTmpName = $_FILES['attachments']['tmp_name'][$i];
+                
+                // Validar tamaño
+                if ($fileSize > $maxFileSize) {
+                    $uploadErrors[] = "El archivo '$fileName' excede el tamaño máximo permitido (2MB).";
+                    continue;
+                }
+                
+                // Validar tipo de archivo
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                $actualFileType = finfo_file($finfo, $fileTmpName);
+                finfo_close($finfo);
+                
+                if (!in_array($actualFileType, $allowedTypes)) {
+                    $uploadErrors[] = "El tipo de archivo '$fileName' no está permitido.";
+                    continue;
+                }
+                
+                // Generar nombre único para evitar conflictos
+                $safeFileName = uniqid() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '', $fileName);
+                $uploadPath = $uploadDir . $safeFileName;
+                
+                if (move_uploaded_file($fileTmpName, $uploadPath)) {
+                    $attachments[] = [
+                        'path' => $uploadPath,
+                        'name' => $fileName,
+                        'type' => $actualFileType
+                    ];
+                } else {
+                    $uploadErrors[] = "Error al subir el archivo '$fileName'.";
+                }
+            } elseif ($_FILES['attachments']['error'][$i] !== UPLOAD_ERR_NO_FILE) {
+                $uploadErrors[] = "Error en el archivo '" . $_FILES['attachments']['name'][$i] . "': " . $_FILES['attachments']['error'][$i];
+            }
+        }
+    }
+    
+    if (!empty($uploadErrors)) {
+        $error = implode('<br>', $uploadErrors);
+    } elseif (empty($to) || empty($subject) || empty($body)) {
         $error = 'Por favor, complete todos los campos.';
     } elseif (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
         $error = 'Por favor, ingrese una dirección de email válida.';
@@ -78,14 +145,31 @@ if ($_POST) {
                 $isHtml = true;
             }
             
-            $smtpClient->sendMail($to, $subject, $body, $isHtml);
-            $success = 'Mensaje enviado correctamente vía SMTP' . ($isHtml ? ' (formato HTML)' : ' (texto plano)') . '.';
+            $smtpClient->sendMail($to, $subject, $body, $isHtml, null, $attachments);
+            
+            $attachmentInfo = !empty($attachments) ? ' con ' . count($attachments) . ' archivo(s) adjunto(s)' : '';
+            $success = 'Mensaje enviado correctamente vía SMTP' . ($isHtml ? ' (formato HTML)' : ' (texto plano)') . $attachmentInfo . '.';
+            
+            // Limpiar archivos temporales después del envío exitoso
+            foreach ($attachments as $attachment) {
+                if (file_exists($attachment['path'])) {
+                    unlink($attachment['path']);
+                }
+            }
+            
             $to = '';
             $subject = '';
             $body = '';
         } catch (Exception $e) {
             $error = 'Error SMTP al enviar el mensaje: ' . $e->getMessage();
             error_log('SMTP Error: ' . $e->getMessage()); // Log para debugging
+            
+            // Limpiar archivos temporales en caso de error
+            foreach ($attachments as $attachment) {
+                if (file_exists($attachment['path'])) {
+                    unlink($attachment['path']);
+                }
+            }
         }
     }
 }
@@ -111,6 +195,76 @@ if ($_POST) {
     <!-- Quill Editor -->
     <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
     <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+    
+    <style>
+        .attachment-controls {
+            margin-bottom: 10px;
+        }
+        
+        .attachment-controls input[type="file"] {
+            margin-bottom: 5px;
+        }
+        
+        .form-help {
+            color: #666;
+            font-size: 0.85em;
+            display: block;
+            margin-top: 5px;
+        }
+        
+        .attachment-preview {
+            margin-top: 10px;
+        }
+        
+        .attachment-item {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            margin-bottom: 5px;
+        }
+        
+        .attachment-info {
+            flex: 1;
+            margin-left: 10px;
+        }
+        
+        .attachment-name {
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .attachment-size {
+            font-size: 0.85em;
+            color: #666;
+        }
+        
+        .attachment-remove {
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            padding: 4px 8px;
+            cursor: pointer;
+            font-size: 0.8em;
+        }
+        
+        .attachment-remove:hover {
+            background: #c82333;
+        }
+        
+        .attachment-icon {
+            font-size: 1.2em;
+            min-width: 24px;
+        }
+        
+        .drag-over {
+            border-color: #007bff !important;
+            background-color: #e3f2fd !important;
+        }
+    </style>
 </head>
 <body>
     <header class="header">
@@ -153,7 +307,7 @@ if ($_POST) {
                     <div class="alert alert-success"><?php echo htmlspecialchars($success); ?></div>
                 <?php endif; ?>
 
-                <form class="compose-form" method="POST">
+                <form class="compose-form" method="POST" enctype="multipart/form-data">
                     <input type="hidden" id="is_html" name="is_html" value="true">
                     
                     <div class="form-group">
@@ -179,6 +333,18 @@ if ($_POST) {
                         <textarea id="body" name="body" style="display: none;"><?php echo htmlspecialchars($body); ?></textarea>
                     </div>
                     
+                    <div class="form-group">
+                        <label for="attachments">Archivos adjuntos:</label>
+                        <div class="attachment-controls">
+                            <input type="file" id="attachments" name="attachments[]" multiple 
+                                   accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip">
+                            <small class="form-help">
+                                Archivos permitidos: Imágenes, PDF, Word, Excel, texto y ZIP. Máximo 2MB por archivo.
+                            </small>
+                        </div>
+                        <div id="attachment-preview" class="attachment-preview"></div>
+                    </div>
+                    
                     <div class="form-actions">
                         <button type="submit" class="btn">📤 Enviar</button>
                         <a href="mailbox.php" class="btn" style="background: #6c757d;">Cancelar</a>
@@ -191,6 +357,14 @@ if ($_POST) {
     <script>
         let quillEditor = null;
         let isVisualMode = true;
+        let selectedFiles = [];
+
+        // Función global para remover adjuntos
+        function removeAttachment(index) {
+            selectedFiles.splice(index, 1);
+            updateAttachmentPreview();
+            updateFileInput();
+        }
 
         // Plantillas de correo
         const emailTemplates = {
@@ -329,6 +503,98 @@ if ($_POST) {
         // Event listeners
         document.getElementById('toggle-editor').addEventListener('click', toggleEditorMode);
         document.getElementById('templates-btn').addEventListener('click', showTemplates);
+        
+        // Manejar adjuntos
+        const attachmentInput = document.getElementById('attachments');
+        
+        attachmentInput.addEventListener('change', handleFileSelection);
+        
+        function handleFileSelection(event) {
+            const files = Array.from(event.target.files);
+            selectedFiles = selectedFiles.concat(files);
+            updateAttachmentPreview();
+        }
+        
+        function updateAttachmentPreview() {
+            const attachmentPreview = document.getElementById('attachment-preview');
+            attachmentPreview.innerHTML = '';
+            
+            selectedFiles.forEach((file, index) => {
+                const item = document.createElement('div');
+                item.className = 'attachment-item';
+                
+                const icon = getFileIcon(file.type);
+                const size = formatFileSize(file.size);
+                
+                item.innerHTML = `
+                    <span class="attachment-icon">${icon}</span>
+                    <div class="attachment-info">
+                        <div class="attachment-name">${escapeHtml(file.name)}</div>
+                        <div class="attachment-size">${size}</div>
+                    </div>
+                    <button type="button" class="attachment-remove" onclick="removeAttachment(${index})">✕</button>
+                `;
+                
+                attachmentPreview.appendChild(item);
+            });
+        }
+        
+        function updateFileInput() {
+            // Crear un nuevo DataTransfer para actualizar el input file
+            const dt = new DataTransfer();
+            selectedFiles.forEach(file => dt.items.add(file));
+            attachmentInput.files = dt.files;
+        }
+        
+        function getFileIcon(mimeType) {
+            if (mimeType.startsWith('image/')) return '🖼️';
+            if (mimeType === 'application/pdf') return '📄';
+            if (mimeType.includes('word') || mimeType.includes('document')) return '📝';
+            if (mimeType.includes('excel') || mimeType.includes('sheet')) return '📊';
+            if (mimeType.includes('zip')) return '📦';
+            if (mimeType.startsWith('text/')) return '📄';
+            return '📎';
+        }
+        
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Drag and drop para adjuntos
+        const attachmentArea = document.querySelector('.attachment-controls');
+        
+        attachmentArea.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.classList.add('drag-over');
+        });
+        
+        attachmentArea.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.classList.remove('drag-over');
+        });
+        
+        attachmentArea.addEventListener('drop', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.classList.remove('drag-over');
+            
+            const files = Array.from(e.dataTransfer.files);
+            selectedFiles = selectedFiles.concat(files);
+            updateAttachmentPreview();
+            updateFileInput();
+        });
 
         // Inicializar editor al cargar la página
         document.addEventListener('DOMContentLoaded', function() {

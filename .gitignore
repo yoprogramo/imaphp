@@ -28,6 +28,8 @@ data/profile*
 # Archivos temporales
 tmp/
 temp/
+uploads/*
+!uploads/.gitkeep
 
 # Archivos de backup
 *.bak

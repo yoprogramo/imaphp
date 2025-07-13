@@ -1,6 +1,13 @@
 # Configuración de seguridad básica
 RewriteEngine On
 
+# Configuración para subida de archivos
+php_value upload_max_filesize 25M
+php_value post_max_size 50M
+php_value max_file_uploads 10
+php_value max_execution_time 300
+php_value max_input_time 300
+
 # Redirigir a index.php si no hay archivo específico
 DirectoryIndex index.php
 
