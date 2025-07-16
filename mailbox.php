@@ -14,6 +14,7 @@ $success = '';
 $currentFolder = $_GET['folder'] ?? 'INBOX';
 $page = intval($_GET['page'] ?? 1);
 $isRefresh = isset($_GET['refresh']);
+$readFilter = $_GET['read_filter'] ?? 'all'; // 'all', 'read', 'unread'
 
 try {
     $imapClient = new ImapClient($_SESSION['email'], $_SESSION['password'], $_SESSION['current_server'] ?? null);
@@ -197,9 +198,24 @@ try {
     
     // Obtener mensajes
     $result = $imapClient->getMessages($currentFolder, $page, 20);
-    $messages = $result['messages'];
-    $totalPages = $result['pages'];
+    $allMessages = $result['messages'];
     $totalMessages = $result['total'];
+    
+    // Aplicar filtro de estado de lectura
+    $messages = $allMessages;
+    if ($readFilter === 'read') {
+        $messages = array_filter($allMessages, function($message) {
+            return $message['seen'] === true;
+        });
+    } elseif ($readFilter === 'unread') {
+        $messages = array_filter($allMessages, function($message) {
+            return $message['seen'] === false;
+        });
+    }
+    
+    // Recalcular paginación para mensajes filtrados
+    $filteredTotal = count($messages);
+    $totalPages = $result['pages']; // Mantener paginación original para simplicidad
     
     // Agregar automáticamente contactos de los remitentes en la vista actual
     if (!empty($messages)) {
@@ -292,11 +308,16 @@ try {
 
                 <div class="refresh-container">
                     <div>
-                        <h2><?php echo htmlspecialchars($currentFolder); ?> (<?php echo $totalMessages; ?> mensajes)</h2>
+                        <h2><?php echo htmlspecialchars($currentFolder); ?> (<?php echo $totalMessages; ?> mensajes<?php if ($readFilter !== 'all'): ?>, mostrando <?php echo $readFilter === 'read' ? 'leídos' : 'no leídos'; ?><?php endif; ?>)</h2>
                         <span class="last-updated">Última actualización: <?php echo date('d/m/Y H:i:s'); ?></span>
                     </div>
                     <div class="refresh-actions">
-                        <a href="?folder=<?php echo urlencode($currentFolder); ?>&page=<?php echo $page; ?>&refresh=1" 
+                        <select id="read-filter" class="folder-select filter-select" onchange="applyReadFilter()" title="Filtrar por estado de lectura">
+                            <option value="all" <?php echo $readFilter === 'all' ? 'selected' : ''; ?>>Todos los mensajes</option>
+                            <option value="unread" <?php echo $readFilter === 'unread' ? 'selected' : ''; ?>>Solo no leídos</option>
+                            <option value="read" <?php echo $readFilter === 'read' ? 'selected' : ''; ?>>Solo leídos</option>
+                        </select>
+                        <a href="?folder=<?php echo urlencode($currentFolder); ?>&page=<?php echo $page; ?>&read_filter=<?php echo urlencode($readFilter); ?>&refresh=1" 
                            class="btn btn-sm btn-refresh" title="Actualizar lista de mensajes">
                             🔄 Actualizar
                         </a>
@@ -405,7 +426,7 @@ try {
                     <?php if ($totalPages > 1): ?>
                         <div class="pagination">
                             <?php if ($page > 1): ?>
-                                <a href="?folder=<?php echo urlencode($currentFolder); ?>&page=<?php echo $page - 1; ?>">
+                                <a href="?folder=<?php echo urlencode($currentFolder); ?>&page=<?php echo $page - 1; ?>&read_filter=<?php echo urlencode($readFilter); ?>">
                                     ← Anterior
                                 </a>
                             <?php endif; ?>
@@ -414,14 +435,14 @@ try {
                                 <?php if ($i == $page): ?>
                                     <span class="current"><?php echo $i; ?></span>
                                 <?php else: ?>
-                                    <a href="?folder=<?php echo urlencode($currentFolder); ?>&page=<?php echo $i; ?>">
+                                    <a href="?folder=<?php echo urlencode($currentFolder); ?>&page=<?php echo $i; ?>&read_filter=<?php echo urlencode($readFilter); ?>">
                                         <?php echo $i; ?>
                                     </a>
                                 <?php endif; ?>
                             <?php endfor; ?>
                             
                             <?php if ($page < $totalPages): ?>
-                                <a href="?folder=<?php echo urlencode($currentFolder); ?>&page=<?php echo $page + 1; ?>">
+                                <a href="?folder=<?php echo urlencode($currentFolder); ?>&page=<?php echo $page + 1; ?>&read_filter=<?php echo urlencode($readFilter); ?>">
                                     Siguiente →
                                 </a>
                             <?php endif; ?>
@@ -622,6 +643,15 @@ try {
                 bulkMarkAsUnread();
             }
         });
+        
+        // Función para aplicar filtro de lectura
+        function applyReadFilter() {
+            const filterValue = document.getElementById('read-filter').value;
+            const currentFolder = '<?php echo urlencode($currentFolder); ?>';
+            const currentPage = <?php echo $page; ?>;
+            
+            window.location.href = `?folder=${currentFolder}&page=${currentPage}&read_filter=${filterValue}`;
+        }
     </script>
 </body>
 </html>
