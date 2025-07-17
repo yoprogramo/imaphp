@@ -1479,6 +1479,52 @@ select option {
     flex-shrink: 0;
 }
 
+/* Language selector styling */
+.language-selector {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 1000;
+}
+
+.language-selector select,
+.language-selector-header select {
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: white;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.language-selector select:focus,
+.language-selector-header select:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
+}
+
+.language-selector-header {
+    margin-right: 15px;
+}
+
+.language-selector-header select {
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    color: #333;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+}
+
+.header-actions .user-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
 /* Responsive adjustments for signature buttons */
 @media (max-width: 480px) {
     .signature-buttons {
@@ -1493,5 +1539,11 @@ select option {
     
     .signature-buttons .btn:last-child {
         margin-bottom: 0;
+    }
+    
+    .language-selector {
+        position: static;
+        text-align: center;
+        margin-bottom: 20px;
     }
 }

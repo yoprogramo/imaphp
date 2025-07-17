@@ -1,6 +1,10 @@
 <?php
 require_once 'config/config.php';
 require_once 'classes/ImapClient.php';
+require_once 'classes/I18n.php';
+
+// Inicializar internacionalización
+$i18n = I18n::getInstance();
 
 // Verificar autenticación
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
@@ -22,25 +26,25 @@ try {
         if ($action === 'create_folder') {
             $folderName = trim($_POST['folder_name'] ?? '');
             if (empty($folderName)) {
-                $error = 'El nombre de la carpeta no puede estar vacío.';
+                $error = __('folders.error_empty_name');
             } else {
                 try {
                     $imapClient->createFolder($folderName);
-                    $success = 'Carpeta "' . htmlspecialchars($folderName) . '" creada correctamente.';
+                    $success = sprintf(__('folders.folder_created'), htmlspecialchars($folderName));
                 } catch (Exception $e) {
-                    $error = 'Error al crear la carpeta: ' . $e->getMessage();
+                    $error = __('folders.error_creating') . ': ' . $e->getMessage();
                 }
             }
         } elseif ($action === 'delete_folder') {
             $folderName = $_POST['folder_name'] ?? '';
             if (empty($folderName)) {
-                $error = 'Nombre de carpeta inválido.';
+                $error = __('folders.error_invalid_name');
             } else {
                 try {
                     $imapClient->deleteFolder($folderName);
-                    $success = 'Carpeta "' . htmlspecialchars($folderName) . '" eliminada correctamente.';
+                    $success = sprintf(__('folders.folder_deleted'), htmlspecialchars($folderName));
                 } catch (Exception $e) {
-                    $error = 'Error al eliminar la carpeta: ' . $e->getMessage();
+                    $error = __('folders.error_deleting') . ': ' . $e->getMessage();
                 }
             }
         }
@@ -66,18 +70,18 @@ try {
     }
     
 } catch (Exception $e) {
-    $error = 'Error al conectar con el servidor: ' . $e->getMessage();
+    $error = __('folders.error_connection') . ': ' . $e->getMessage();
     $folders = [];
     $foldersInfo = [];
 }
 ?>
 
 <!DOCTYPE html>
-<html lang="es">
+<html lang="<?php echo $i18n->getCurrentLanguage(); ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo Config::get('APP_NAME', 'IMAP Client'); ?> - Gestión de Carpetas</title>
+    <title><?php echo Config::get('APP_NAME', 'IMAP Client'); ?> - <?php echo __('folders.title'); ?></title>
     <link rel="stylesheet" href="assets/style.css">
     
     <!-- Favicon -->
@@ -97,14 +101,14 @@ try {
                     <img src="assets/favicon.svg" alt="Logo" class="logo-icon">
                     <div class="logo-text">
                         <span class="logo-main"><?php echo Config::get('APP_NAME', 'IMAP Client'); ?></span>
-                        <span class="logo-sub">Cliente de Correo</span>
+                        <span class="logo-sub"><?php echo __('app.title'); ?></span>
                     </div>
                 </div>
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
-                    <a href="profile.php" class="profile-btn" title="Ver perfil">👤</a>
-                    <a href="contacts.php" class="profile-btn" title="Gestionar contactos">📇</a>
-                    <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
+                    <a href="profile.php" class="profile-btn" title="<?php echo __('navigation.profile'); ?>">👤</a>
+                    <a href="contacts.php" class="profile-btn" title="<?php echo __('navigation.contacts'); ?>">📇</a>
+                    <a href="logout.php" class="logout-btn"><?php echo __('navigation.logout'); ?></a>
                 </div>
             </div>
         </div>
@@ -113,18 +117,18 @@ try {
     <div class="container">
         <div class="main-layout">
             <aside class="sidebar">
-                <a href="mailbox.php" class="btn">← Volver al buzón</a>
-                <a href="compose.php" class="btn compose-btn">✉ Redactar</a>
+                <a href="mailbox.php" class="btn">← <?php echo __('navigation.back_to_inbox'); ?></a>
+                <a href="compose.php" class="btn compose-btn">✉ <?php echo __('navigation.compose'); ?></a>
                 
-                <h3>Navegación</h3>
+                <h3><?php echo __('navigation.folders'); ?></h3>
                 <ul class="folder-list">
-                    <li><a href="mailbox.php">📮 Buzón principal</a></li>
-                    <li><a href="folders.php" class="active">📁 Gestión de carpetas</a></li>
+                    <li><a href="mailbox.php">📮 <?php echo __('navigation.inbox'); ?></a></li>
+                    <li><a href="folders.php" class="active">📁 <?php echo __('folders.title'); ?></a></li>
                 </ul>
             </aside>
 
             <main class="content">
-                <h2>📁 Gestión de Carpetas</h2>
+                <h2>📁 <?php echo __('folders.title'); ?></h2>
 
                 <?php if ($error): ?>
                     <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>
@@ -136,23 +140,23 @@ try {
 
                 <!-- Crear nueva carpeta -->
                 <div class="folder-create-section" style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 30px;">
-                    <h3>➕ Crear Nueva Carpeta</h3>
+                    <h3>➕ <?php echo __('folders.create_new_folder'); ?></h3>
                     <form method="POST" style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
                         <input type="hidden" name="action" value="create_folder">
                         <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 200px;">
-                            <label for="folder_name">Nombre de la carpeta:</label>
+                            <label for="folder_name"><?php echo __('folders.folder_name_label'); ?></label>
                             <input type="text" id="folder_name" name="folder_name" required 
-                                   placeholder="Ej: Proyectos, Facturas, Personal..."
+                                   placeholder="<?php echo __('folders.folder_name_placeholder'); ?>"
                                    style="width: 100%;">
                         </div>
-                        <button type="submit" class="btn btn-success">Crear Carpeta</button>
+                        <button type="submit" class="btn btn-success"><?php echo __('folders.create_folder_btn'); ?></button>
                     </form>
                 </div>
 
                 <!-- Lista de carpetas existentes -->
-                <h3>📋 Carpetas Existentes</h3>
+                <h3>📋 <?php echo __('folders.existing_folders'); ?></h3>
                 <?php if (empty($folders)): ?>
-                    <p class="text-center mt-20">No se pudieron cargar las carpetas.</p>
+                    <p class="text-center mt-20"><?php echo __('folders.no_folders_available'); ?></p>
                 <?php else: ?>
                     <div class="folders-grid">
                         <?php foreach ($folders as $folder): ?>
@@ -178,22 +182,22 @@ try {
                                         <?php endif; ?>
                                     </h4>
                                     <?php if ($isSystemFolder): ?>
-                                        <span class="system-badge">Sistema</span>
+                                        <span class="system-badge"><?php echo __('folders.system_folder'); ?></span>
                                     <?php endif; ?>
                                 </div>
                                 
                                 <div class="folder-stats">
                                     <div class="stat">
-                                        <span class="stat-label">Total:</span>
+                                        <span class="stat-label"><?php echo __('folders.total_messages'); ?>:</span>
                                         <span class="stat-value"><?php echo $info['messages']; ?></span>
                                     </div>
                                     <div class="stat">
-                                        <span class="stat-label">No leídos:</span>
+                                        <span class="stat-label"><?php echo __('folders.unread_messages'); ?>:</span>
                                         <span class="stat-value unseen"><?php echo $info['unseen']; ?></span>
                                     </div>
                                     <?php if ($info['recent'] > 0): ?>
                                         <div class="stat">
-                                            <span class="stat-label">Recientes:</span>
+                                            <span class="stat-label"><?php echo __('folders.recent_messages'); ?>:</span>
                                             <span class="stat-value recent"><?php echo $info['recent']; ?></span>
                                         </div>
                                     <?php endif; ?>
@@ -201,15 +205,15 @@ try {
                                 
                                 <div class="folder-actions">
                                     <a href="mailbox.php?folder=<?php echo urlencode($folder); ?>" class="btn btn-sm">
-                                        Ver mensajes
+                                        <?php echo __('folders.view_messages'); ?>
                                     </a>
                                     <?php if (!$isSystemFolder): ?>
                                         <form method="POST" style="display: inline;">
                                             <input type="hidden" name="action" value="delete_folder">
                                             <input type="hidden" name="folder_name" value="<?php echo htmlspecialchars($folder); ?>">
                                             <button type="submit" class="btn btn-sm btn-danger" 
-                                                    onclick="return confirm('¿Estás seguro de que quieres eliminar la carpeta \'<?php echo htmlspecialchars($folder); ?>\'? Esta acción no se puede deshacer.')">
-                                                Eliminar
+                                                    onclick="return confirm('<?php echo sprintf(__('folders.confirm_delete'), htmlspecialchars($folder)); ?>')">
+                                                <?php echo __('common.delete'); ?>
                                             </button>
                                         </form>
                                     <?php endif; ?>

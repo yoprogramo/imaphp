@@ -3,6 +3,11 @@ require_once 'config/config.php';
 require_once 'classes/ImapClient.php';
 require_once 'classes/UserProfile.php';
 
+Config::load();
+
+// Inicializar sistema de traducciones
+$i18n = I18n::getInstance();
+
 // Verificar autenticación
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     header('Location: index.php');
@@ -141,9 +146,9 @@ try {
                 </div>
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
-                    <a href="profile.php" class="profile-btn" title="Ver perfil">👤</a>
-                    <a href="contacts.php" class="profile-btn" title="Gestionar contactos">📇</a>
-                    <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
+                    <a href="profile.php" class="profile-btn" title="<?php echo __('navigation.profile'); ?>">👤</a>
+                    <a href="contacts.php" class="profile-btn" title="<?php echo __('navigation.contacts'); ?>">📇</a>
+                    <a href="logout.php" class="logout-btn"><?php echo __('navigation.logout'); ?></a>
                 </div>
             </div>
         </div>
@@ -154,10 +159,10 @@ try {
             <aside class="sidebar">
                 <div class="btn-group" style="flex-direction: column; width: 100%;">
                     <a href="mailbox.php?folder=<?php echo urlencode($currentFolder); ?>" class="btn">
-                        ← Volver al buzón
+                        ← <?php echo __('navigation.back_to_inbox'); ?>
                     </a>
                     
-                    <a href="compose.php" class="btn compose-btn">✉ Redactar</a>
+                    <a href="compose.php" class="btn compose-btn">✉ <?php echo __('navigation.compose'); ?></a>
                     
                     <?php if ($message): ?>
                         <div class="reply-buttons">

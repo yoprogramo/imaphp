@@ -3,6 +3,11 @@ require_once 'config/config.php';
 require_once 'classes/ImapClient.php';
 require_once 'classes/UserProfile.php';
 
+Config::load();
+
+// Inicializar sistema de traducciones
+$i18n = I18n::getInstance();
+
 $error = '';
 $success = '';
 
@@ -19,7 +24,7 @@ if ($_POST) {
     $serverId = $_POST['server'] ?? Config::getDefaultServer();
     
     if (empty($email) || empty($password)) {
-        $error = 'Por favor, complete todos los campos.';
+        $error = __('login.error_empty_fields');
     } else {
         try {
             $imapClient = new ImapClient($email, $password, $serverId);
@@ -38,13 +43,19 @@ if ($_POST) {
             $_SESSION['password'] = $password;
             $_SESSION['current_server'] = $serverId;
             
+            // Actualizar idioma de la sesión según perfil del usuario
+            $userLang = $userProfile->getLanguage();
+            if ($userLang) {
+                $i18n->setLanguage($userLang);
+            }
+            
             // Obtener la última carpeta visitada para redirigir
             $lastFolder = $userProfile->getLastFolder();
             
             header('Location: mailbox.php?folder=' . urlencode($lastFolder));
             exit;
         } catch (Exception $e) {
-            $error = 'Error de autenticación: ' . $e->getMessage();
+            $error = __('login.error_auth', null, ['message' => $e->getMessage()]);
         }
     }
 }
@@ -55,7 +66,7 @@ if ($_POST) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo Config::get('APP_NAME', 'IMAP Client'); ?> - Login</title>
+    <title><?php echo htmlspecialchars(__('app.name')); ?> - <?php echo htmlspecialchars(__('login.title')); ?></title>
     <link rel="stylesheet" href="assets/style.css">
     
     <!-- Favicon -->
@@ -69,10 +80,25 @@ if ($_POST) {
 </head>
 <body>
     <div class="login-container">
+        <!-- Selector de idioma -->
+        <div class="language-selector">
+            <select id="language-select" onchange="changeLanguage(this.value)">
+                <?php 
+                $currentLang = $i18n->getCurrentLanguage();
+                $availableLanguages = $i18n->getAvailableLanguages();
+                foreach ($availableLanguages as $code => $name): 
+                ?>
+                    <option value="<?php echo $code; ?>" <?php echo $code === $currentLang ? 'selected' : ''; ?>>
+                        <?php echo $name; ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        
         <form class="login-form" method="POST">
             <h1>
                 <img src="assets/logo.svg" alt="Logo" class="login-logo">
-                <span class="login-title"><?php echo Config::get('APP_NAME', 'IMAP Client'); ?></span>
+                <span class="login-title"><?php echo htmlspecialchars(__('app.name')); ?></span>
             </h1>
             
             <?php if ($error): ?>
@@ -84,7 +110,7 @@ if ($_POST) {
             <?php endif; ?>
             
             <div class="form-group">
-                <label for="server">Servidor:</label>
+                <label for="server"><?php _e('login.server_label'); ?></label>
                 <div class="server-selector-container">
                     <select id="server" name="server" required>
                         <?php 
@@ -104,25 +130,25 @@ if ($_POST) {
                                 <?php endif; ?>
                             </option>
                         <?php endforeach; ?>
-                        <option value="__add_new__">➕ Añadir nuevo servidor...</option>
+                        <option value="__add_new__"><?php echo __('login.add_new_server'); ?></option>
                     </select>
-                    <button type="button" id="edit-server-btn" class="btn btn-sm edit-server-btn" title="Editar servidor seleccionado">✏️</button>
+                    <button type="button" id="edit-server-btn" class="btn btn-sm edit-server-btn" title="<?php echo htmlspecialchars(__('login.edit_server')); ?>">✏️</button>
                 </div>
                 <small id="server-info" class="server-info"></small>
             </div>
             
             <div class="form-group">
-                <label for="email">Email:</label>
+                <label for="email"><?php _e('login.email_label'); ?></label>
                 <input type="email" id="email" name="email" required 
                        value="<?php echo htmlspecialchars($_POST['email'] ?? ''); ?>">
             </div>
             
             <div class="form-group">
-                <label for="password">Contraseña:</label>
+                <label for="password"><?php _e('login.password_label'); ?></label>
                 <input type="password" id="password" name="password" required>
             </div>
             
-            <button type="submit" class="btn">Iniciar Sesión</button>
+            <button type="submit" class="btn"><?php echo __('login.login_button'); ?></button>
         </form>
     </div>
 
@@ -569,6 +595,32 @@ if ($_POST) {
                 sslCheckbox.checked = true;
             }
         });
+        
+        // Función para cambiar idioma
+        function changeLanguage(language) {
+            fetch('language-manager.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    language: language
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Recargar la página para aplicar el nuevo idioma
+                    window.location.reload();
+                } else {
+                    console.error('Error al cambiar idioma:', data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+        }
     </script>
 </body>
 </html>

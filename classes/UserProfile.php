@@ -64,6 +64,8 @@ class UserProfile {
             'last_login' => null,
             'last_folder_visited' => 'INBOX',
             'preferences' => [
+                'language' => 'es',
+                'timezone' => 'Europe/Madrid',
                 'messages_per_page' => 20,
                 'auto_mark_read' => true,
                 'show_preview' => true,
@@ -399,6 +401,40 @@ class UserProfile {
     public function isSignatureEnabled() {
         $signature = $this->getSignature();
         return $signature['enabled'] && !empty($signature['html']);
+    }
+    
+    /**
+     * Obtener idioma del usuario
+     */
+    public function getLanguage() {
+        return $this->profileData['preferences']['language'] ?? 'es';
+    }
+    
+    /**
+     * Establecer idioma del usuario
+     */
+    public function setLanguage($language) {
+        if (in_array($language, ['es', 'en', 'de'])) {
+            $this->profileData['preferences']['language'] = $language;
+            $this->saveProfile();
+            return true;
+        }
+        return false;
+    }
+    
+    /**
+     * Obtener zona horaria del usuario
+     */
+    public function getTimezone() {
+        return $this->profileData['preferences']['timezone'] ?? 'Europe/Madrid';
+    }
+    
+    /**
+     * Establecer zona horaria del usuario
+     */
+    public function setTimezone($timezone) {
+        $this->profileData['preferences']['timezone'] = $timezone;
+        $this->saveProfile();
     }
 }
 ?>

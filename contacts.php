@@ -2,6 +2,11 @@
 require_once 'config/config.php';
 require_once 'classes/UserProfile.php';
 
+Config::load();
+
+// Inicializar sistema de traducciones
+$i18n = I18n::getInstance();
+
 // Verificar autenticación
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     header('Location: index.php');
@@ -286,9 +291,9 @@ usort($contacts, function($a, $b) {
                 </div>
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
-                    <a href="profile.php" class="profile-btn" title="Ver perfil">👤</a>
-                    <a href="contacts.php" class="profile-btn" title="Gestionar contactos">📇</a>
-                    <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
+                    <a href="profile.php" class="profile-btn" title="<?php echo __('navigation.profile'); ?>">👤</a>
+                    <a href="contacts.php" class="profile-btn" title="<?php echo __('navigation.contacts'); ?>">📇</a>
+                    <a href="logout.php" class="logout-btn"><?php echo __('navigation.logout'); ?></a>
                 </div>
             </div>
         </div>
@@ -298,9 +303,9 @@ usort($contacts, function($a, $b) {
         <div class="main-layout">
             <aside class="sidebar">
                 <div class="btn-group" style="flex-direction: column; width: 100%;">
-                    <a href="mailbox.php" class="btn">← Volver al buzón</a>
-                    <a href="compose.php" class="btn compose-btn">✉ Redactar</a>
-                    <a href="profile.php" class="btn">👤 Perfil</a>
+                    <a href="mailbox.php" class="btn">← <?php echo __('navigation.back_to_inbox'); ?></a>
+                    <a href="compose.php" class="btn compose-btn">✉ <?php echo __('navigation.compose'); ?></a>
+                    <a href="profile.php" class="btn">👤 <?php echo __('navigation.profile'); ?></a>
                 </div>
             </aside>
 

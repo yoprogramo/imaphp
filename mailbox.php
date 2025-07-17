@@ -3,6 +3,11 @@ require_once 'config/config.php';
 require_once 'classes/ImapClient.php';
 require_once 'classes/UserProfile.php';
 
+Config::load();
+
+// Inicializar sistema de traducciones
+$i18n = I18n::getInstance();
+
 // Verificar autenticación
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     header('Location: index.php');
@@ -245,7 +250,7 @@ try {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo Config::get('APP_NAME', 'IMAP Client'); ?> - Buzón</title>
+    <title><?php echo htmlspecialchars(__('app.name')); ?> - <?php echo htmlspecialchars(__('mailbox.title')); ?></title>
     <link rel="stylesheet" href="assets/style.css">
     
     <!-- Favicon -->
@@ -265,14 +270,14 @@ try {
                     <img src="assets/favicon.svg" alt="Logo" class="logo-icon">
                     <div class="logo-text">
                         <span class="logo-main"><?php echo Config::get('APP_NAME', 'IMAP Client'); ?></span>
-                        <span class="logo-sub">Cliente de Correo</span>
+                        <span class="logo-sub"><?php echo __('app.title'); ?></span>
                     </div>
                 </div>
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
-                    <a href="profile.php" class="profile-btn" title="Ver perfil">👤</a>
-                    <a href="contacts.php" class="profile-btn" title="Gestionar contactos">📇</a>
-                    <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
+                    <a href="profile.php" class="profile-btn" title="<?php echo __('navigation.profile'); ?>">👤</a>
+                    <a href="contacts.php" class="profile-btn" title="<?php echo __('navigation.contacts'); ?>">📇</a>
+                    <a href="logout.php" class="logout-btn"><?php echo __('navigation.logout'); ?></a>
                 </div>
             </div>
         </div>
@@ -281,8 +286,8 @@ try {
     <div class="container">
         <div class="main-layout">
             <aside class="sidebar">
-                <a href="compose.php" class="btn compose-btn">✉ Redactar</a>
-                <a href="folders.php" class="btn" style="margin-bottom: 10px;">📁 Gestionar Carpetas</a>
+                <a href="compose.php" class="btn compose-btn">✉ <?php echo __('navigation.compose'); ?></a>
+                <a href="folders.php" class="btn" style="margin-bottom: 10px;">📁 <?php echo __('folders.title'); ?></a>
                 
                 <h3>Carpetas</h3>
                 <ul class="folder-list">
@@ -312,17 +317,17 @@ try {
                         <span class="last-updated">Última actualización: <?php echo date('d/m/Y H:i:s'); ?></span>
                     </div>
                     <div class="refresh-actions">
-                        <select id="read-filter" class="folder-select filter-select" onchange="applyReadFilter()" title="Filtrar por estado de lectura">
-                            <option value="all" <?php echo $readFilter === 'all' ? 'selected' : ''; ?>>Todos los mensajes</option>
-                            <option value="unread" <?php echo $readFilter === 'unread' ? 'selected' : ''; ?>>Solo no leídos</option>
-                            <option value="read" <?php echo $readFilter === 'read' ? 'selected' : ''; ?>>Solo leídos</option>
+                        <select id="read-filter" class="folder-select filter-select" onchange="applyReadFilter()" title="<?php echo __('mailbox.filter_by_read_status'); ?>">
+                            <option value="all" <?php echo $readFilter === 'all' ? 'selected' : ''; ?>><?php echo __('mailbox.all_messages'); ?></option>
+                            <option value="unread" <?php echo $readFilter === 'unread' ? 'selected' : ''; ?>><?php echo __('mailbox.only_unread'); ?></option>
+                            <option value="read" <?php echo $readFilter === 'read' ? 'selected' : ''; ?>><?php echo __('mailbox.only_read'); ?></option>
                         </select>
                         <a href="?folder=<?php echo urlencode($currentFolder); ?>&page=<?php echo $page; ?>&read_filter=<?php echo urlencode($readFilter); ?>&refresh=1" 
-                           class="btn btn-sm btn-refresh" title="Actualizar lista de mensajes">
-                            🔄 Actualizar
+                           class="btn btn-sm btn-refresh" title="<?php echo __('mailbox.refresh'); ?>">
+                            🔄 <?php echo __('mailbox.refresh'); ?>
                         </a>
                         <a href="compose.php" class="btn btn-sm btn-success">
-                            ✉ Redactar
+                            ✉ <?php echo __('navigation.compose'); ?>
                         </a>
                     </div>
                 </div>

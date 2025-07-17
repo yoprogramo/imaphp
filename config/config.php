@@ -1,6 +1,9 @@
 <?php
 session_start();
 
+// Incluir la clase de internacionalización
+require_once __DIR__ . '/../classes/I18n.php';
+
 class Config {
     private static $servers = null;
     private static $currentServer = null;

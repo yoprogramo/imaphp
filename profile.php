@@ -2,6 +2,11 @@
 require_once 'config/config.php';
 require_once 'classes/UserProfile.php';
 
+Config::load();
+
+// Inicializar sistema de traducciones
+$i18n = I18n::getInstance();
+
 // Verificar autenticación
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     header('Location: index.php');
@@ -18,6 +23,25 @@ $userProfile = new UserProfile($_SESSION['email'], $_SESSION['current_server'] ?
 if ($_POST) {
     if (isset($_POST['action']) && $_POST['action'] === 'update_preferences') {
         try {
+            $languageChanged = false;
+            
+            // Actualizar idioma
+            if (isset($_POST['language'])) {
+                $language = $_POST['language'];
+                $currentLang = $userProfile->getLanguage();
+                
+                if ($language !== $currentLang && $userProfile->setLanguage($language)) {
+                    // Actualizar idioma en la sesión actual
+                    $i18n->setLanguage($language);
+                    $languageChanged = true;
+                }
+            }
+            
+            // Actualizar zona horaria
+            if (isset($_POST['timezone'])) {
+                $userProfile->setTimezone($_POST['timezone']);
+            }
+            
             // Actualizar preferencias básicas
             if (isset($_POST['messages_per_page'])) {
                 $messagesPerPage = intval($_POST['messages_per_page']);
@@ -31,9 +55,16 @@ if ($_POST) {
             $userProfile->setPreference('use_signature_new', isset($_POST['use_signature_new']));
             $userProfile->setPreference('use_signature_reply', isset($_POST['use_signature_reply']));
             
-            $success = 'Preferencias actualizadas correctamente.';
+            $success = __('profile.preferences_saved');
+            
+            // Si se cambió el idioma, redirigir para aplicar cambios
+            if ($languageChanged) {
+                header('Location: profile.php?lang_changed=1');
+                exit;
+            }
+            
         } catch (Exception $e) {
-            $error = 'Error al actualizar preferencias: ' . $e->getMessage();
+            $error = __('profile.profile_error', null, ['error' => $e->getMessage()]);
         }
     } elseif (isset($_POST['action']) && $_POST['action'] === 'update_signature') {
         try {
@@ -41,11 +72,16 @@ if ($_POST) {
             $signatureEnabled = isset($_POST['signature_enabled']);
             
             $userProfile->updateSignature($signatureHtml, $signatureEnabled);
-            $success = 'Firma actualizada correctamente.';
+            $success = __('profile.signature_saved');
         } catch (Exception $e) {
-            $error = 'Error al actualizar firma: ' . $e->getMessage();
+            $error = __('profile.profile_error', null, ['error' => $e->getMessage()]);
         }
     }
+}
+
+// Mostrar mensaje de confirmación si se cambió el idioma
+if (isset($_GET['lang_changed'])) {
+    $success = __('profile.preferences_saved');
 }
 
 $profileData = $userProfile->getProfileData();
@@ -106,8 +142,8 @@ $signature = $userProfile->getSignature();
 
             <main class="content">
                 <div class="page-header">
-                    <h1>👤 Perfil de Usuario</h1>
-                    <p>Gestiona tus preferencias y revisa estadísticas de uso</p>
+                    <h1>👤 <?php echo __('profile.title'); ?></h1>
+                    <p><?php echo __('profile.user_info'); ?></p>
                 </div>
 
                 <?php if ($error): ?>
@@ -121,39 +157,75 @@ $signature = $userProfile->getSignature();
                 <div class="profile-sections">
                     <!-- Información del Usuario -->
                     <div class="profile-section">
-                        <h2>📧 Información del Usuario</h2>
-                        <div class="info-grid">
+                        <h2>� <?php echo __('profile.user_info'); ?></h2>
+                        <div class="user-stats">
                             <div class="info-item">
-                                <strong>Email:</strong>
+                                <strong><?php echo __('common.email'); ?>:</strong>
                                 <span><?php echo htmlspecialchars($profileData['email']); ?></span>
                             </div>
                             <div class="info-item">
-                                <strong>Servidor:</strong>
+                                <strong><?php echo __('common.server'); ?>:</strong>
                                 <span><?php echo htmlspecialchars($profileData['server_id']); ?></span>
                             </div>
                             <div class="info-item">
-                                <strong>Perfil creado:</strong>
+                                <strong><?php echo __('profile.member_since'); ?></strong>
                                 <span><?php echo $profileData['created_at'] ? date('d/m/Y H:i', strtotime($profileData['created_at'])) : 'N/A'; ?></span>
                             </div>
                             <div class="info-item">
-                                <strong>Último acceso:</strong>
-                                <span><?php echo $profileData['last_login'] ? date('d/m/Y H:i', strtotime($profileData['last_login'])) : 'Primer acceso'; ?></span>
+                                <strong><?php echo __('profile.last_login'); ?></strong>
+                                <span><?php echo $profileData['last_login'] ? date('d/m/Y H:i', strtotime($profileData['last_login'])) : __('profile.first_access'); ?></span>
                             </div>
                             <div class="info-item">
-                                <strong>Última carpeta visitada:</strong>
+                                <strong><?php echo __('folders.title'); ?>:</strong>
                                 <span><?php echo htmlspecialchars($profileData['last_folder_visited']); ?></span>
                             </div>
                         </div>
-                    </div>
-
-                    <!-- Preferencias -->
+                    </div>                    <!-- Preferencias -->
                     <div class="profile-section">
-                        <h2>⚙️ Preferencias</h2>
+                        <h2>⚙️ <?php echo __('profile.preferences'); ?></h2>
                         <form method="POST" class="preferences-form">
                             <input type="hidden" name="action" value="update_preferences">
                             
                             <div class="form-group">
-                                <label for="messages_per_page">Mensajes por página:</label>
+                                <label for="language"><?php echo __('profile.language_label'); ?></label>
+                                <select name="language" id="language" class="form-control">
+                                    <?php 
+                                    $currentLang = $userProfile->getLanguage();
+                                    $availableLanguages = $i18n->getAvailableLanguages();
+                                    foreach ($availableLanguages as $code => $name): 
+                                    ?>
+                                        <option value="<?php echo $code; ?>" <?php echo $code === $currentLang ? 'selected' : ''; ?>>
+                                            <?php echo $name; ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="timezone"><?php echo __('profile.timezone_label'); ?></label>
+                                <select name="timezone" id="timezone" class="form-control">
+                                    <?php 
+                                    $currentTimezone = $userProfile->getTimezone();
+                                    $timezones = [
+                                        'Europe/Madrid' => 'Europa/Madrid (CET)',
+                                        'Europe/London' => 'Europa/Londres (GMT)',
+                                        'Europe/Berlin' => 'Europa/Berlín (CET)',
+                                        'America/New_York' => 'América/Nueva York (EST)',
+                                        'America/Los_Angeles' => 'América/Los Ángeles (PST)',
+                                        'UTC' => 'UTC'
+                                    ];
+                                    
+                                    foreach ($timezones as $tz => $label): 
+                                    ?>
+                                        <option value="<?php echo $tz; ?>" <?php echo $tz === $currentTimezone ? 'selected' : ''; ?>>
+                                            <?php echo $label; ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="messages_per_page"><?php echo __('profile.items_per_page_label'); ?></label>
                                 <select name="messages_per_page" id="messages_per_page" class="form-control">
                                     <option value="10" <?php echo $userProfile->getPreference('messages_per_page', 20) == 10 ? 'selected' : ''; ?>>10</option>
                                     <option value="20" <?php echo $userProfile->getPreference('messages_per_page', 20) == 20 ? 'selected' : ''; ?>>20</option>
@@ -182,7 +254,7 @@ $signature = $userProfile->getSignature();
                                 <label class="checkbox-label">
                                     <input type="checkbox" name="use_signature_new" value="1" 
                                            <?php echo $userProfile->getPreference('use_signature_new', true) ? 'checked' : ''; ?>>
-                                    Usar firma en mensajes nuevos
+                                    <?php echo __('profile.signature_new_emails_label'); ?>
                                 </label>
                             </div>
                             
@@ -190,19 +262,19 @@ $signature = $userProfile->getSignature();
                                 <label class="checkbox-label">
                                     <input type="checkbox" name="use_signature_reply" value="1" 
                                            <?php echo $userProfile->getPreference('use_signature_reply', true) ? 'checked' : ''; ?>>
-                                    Usar firma en respuestas
+                                    <?php echo __('profile.signature_replies_label'); ?>
                                 </label>
                             </div>
                             
                             <button type="submit" class="btn btn-primary">
-                                💾 Guardar Preferencias
+                                💾 <?php echo __('profile.save_preferences'); ?>
                             </button>
                         </form>
                     </div>
 
                     <!-- Gestión de Firma -->
                     <div class="profile-section">
-                        <h2>✍️ Firma de Email</h2>
+                        <h2>✍️ <?php echo __('profile.signature'); ?></h2>
                         <form method="POST" class="signature-form">
                             <input type="hidden" name="action" value="update_signature">
                             
@@ -210,44 +282,44 @@ $signature = $userProfile->getSignature();
                                 <label class="checkbox-label">
                                     <input type="checkbox" name="signature_enabled" value="1" 
                                            <?php echo $signature['enabled'] ? 'checked' : ''; ?>>
-                                    Habilitar firma
+                                    <?php echo __('profile.signature_enabled_label'); ?>
                                 </label>
                                 <small class="form-help">
-                                    La firma se agregará automáticamente a tus correos según las preferencias configuradas arriba.
+                                    <?php echo __('profile.signature_usage_help'); ?>
                                 </small>
                             </div>
                             
                             <div class="form-group">
-                                <label for="signature_html">Contenido de la firma (HTML):</label>
+                                <label for="signature_html"><?php echo __('profile.signature_content_label'); ?></label>
                                 <div class="signature-editor-container">
                                     <div id="signature-editor" style="height: 200px;"></div>
                                     <textarea name="signature_html" id="signature_html" style="display: none;"><?php echo htmlspecialchars($signature['html']); ?></textarea>
                                 </div>
                                 <small class="form-help">
-                                    Puedes usar HTML para formatear tu firma. Incluye tu nombre, cargo, datos de contacto, etc.
+                                    <?php echo __('profile.signature_help'); ?>
                                 </small>
                             </div>
                             
                             <div class="form-group">
                                 <div class="signature-buttons">
                                     <button type="submit" class="btn btn-primary">
-                                        💾 Guardar Firma
+                                        💾 <?php echo __('profile.save_signature'); ?>
                                     </button>
                                     <button type="button" class="btn btn-info" id="preview-signature-btn">
-                                        👁️ Vista Previa
+                                        👁️ <?php echo __('profile.preview_signature'); ?>
                                     </button>
                                 </div>
                             </div>
                             
                             <?php if (!empty($signature['html'])): ?>
                                 <div class="signature-info">
-                                    <h4>ℹ️ Información de la firma:</h4>
-                                    <p><strong>Estado:</strong> <?php echo $signature['enabled'] ? '✅ Habilitada' : '❌ Deshabilitada'; ?></p>
+                                    <h4>ℹ️ <?php echo __('profile.signature_info'); ?></h4>
+                                    <p><strong><?php echo __('profile.signature_status'); ?></strong> <?php echo $signature['enabled'] ? __('profile.signature_enabled') : __('profile.signature_disabled'); ?></p>
                                     <?php if ($signature['created_at']): ?>
-                                        <p><strong>Creada:</strong> <?php echo date('d/m/Y H:i', strtotime($signature['created_at'])); ?></p>
+                                        <p><strong><?php echo __('profile.signature_created'); ?></strong> <?php echo date('d/m/Y H:i', strtotime($signature['created_at'])); ?></p>
                                     <?php endif; ?>
                                     <?php if ($signature['updated_at']): ?>
-                                        <p><strong>Última actualización:</strong> <?php echo date('d/m/Y H:i', strtotime($signature['updated_at'])); ?></p>
+                                        <p><strong><?php echo __('profile.signature_updated'); ?></strong> <?php echo date('d/m/Y H:i', strtotime($signature['updated_at'])); ?></p>
                                     <?php endif; ?>
                                 </div>
                             <?php endif; ?>

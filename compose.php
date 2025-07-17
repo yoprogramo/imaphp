@@ -4,6 +4,11 @@ require_once 'classes/ImapClient.php';
 require_once 'classes/SmtpClient.php';
 require_once 'classes/UserProfile.php';
 
+Config::load();
+
+// Inicializar sistema de traducciones
+$i18n = I18n::getInstance();
+
 // Función helper para parsear direcciones de email
 function parseEmailAddresses($emailString) {
     if (empty($emailString)) {
@@ -493,9 +498,9 @@ if ($_POST) {
                 </div>
                 <div class="user-info">
                     <span><?php echo htmlspecialchars($_SESSION['email']); ?></span>
-                    <a href="profile.php" class="profile-btn" title="Ver perfil">👤</a>
-                    <a href="contacts.php" class="profile-btn" title="Gestionar contactos">📇</a>
-                    <a href="logout.php" class="logout-btn">Cerrar Sesión</a>
+                    <a href="profile.php" class="profile-btn" title="<?php echo __('navigation.profile'); ?>">👤</a>
+                    <a href="contacts.php" class="profile-btn" title="<?php echo __('navigation.contacts'); ?>">📇</a>
+                    <a href="logout.php" class="logout-btn"><?php echo __('navigation.logout'); ?></a>
                 </div>
             </div>
         </div>
@@ -504,7 +509,7 @@ if ($_POST) {
     <div class="container">
         <div class="main-layout">
             <aside class="sidebar">
-                <a href="mailbox.php" class="btn">← Volver al buzón</a>
+                <a href="mailbox.php" class="btn">← <?php echo __('navigation.back_to_inbox'); ?></a>
                 
                 <?php if ($isReply || $isReplyAll): ?>
                     <a href="message.php?folder=<?php echo urlencode($currentFolder); ?>&id=<?php echo $replyMessageId; ?>" 
