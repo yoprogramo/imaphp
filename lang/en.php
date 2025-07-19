@@ -64,7 +64,8 @@ return [
         'contacts' => 'Contacts',
         'profile' => 'Profile',
         'logout' => 'Logout',
-        'back_to_inbox' => 'Back to inbox'
+        'back_to_inbox' => 'Back to inbox',
+        'search' => 'Search'
     ],
     
     'mailbox' => [
@@ -175,6 +176,46 @@ return [
         'folder_deleted' => 'Folder "%s" deleted successfully.',
         'error_deleting' => 'Error deleting folder',
         'error_connection' => 'Error connecting to server'
+    ],
+    
+    'search' => [
+        'title' => 'Search Messages',
+        'search_button' => 'Search',
+        'clear_button' => 'Clear',
+        'advanced_search' => 'Advanced Search',
+        'simple_search' => 'Simple Search',
+        'search_placeholder' => 'Enter search terms...',
+        'text_label' => 'Search in entire message:',
+        'subject_label' => 'Subject:',
+        'from_label' => 'From:',
+        'to_label' => 'To:',
+        'body_label' => 'Message body:',
+        'date_from_label' => 'Date from:',
+        'date_to_label' => 'Date to:',
+        'read_status_label' => 'Read status:',
+        'read_status_all' => 'All',
+        'read_status_read' => 'Read',
+        'read_status_unread' => 'Unread',
+        'has_attachments_label' => 'With attachments',
+        'size_min_label' => 'Minimum size (bytes):',
+        'size_max_label' => 'Maximum size (bytes):',
+        'folder_label' => 'Search in folder:',
+        'results_title' => 'Search Results',
+        'results_count' => 'Found {{total}} messages',
+        'no_results' => 'No messages found matching the search criteria.',
+        'search_criteria' => 'Applied search criteria:',
+        'suggestions_title' => 'Search suggestions',
+        'popular_subjects' => 'Popular subjects:',
+        'popular_senders' => 'Frequent senders:',
+        'popular_recipients' => 'Frequent recipients:',
+        'search_tips_title' => 'Search tips',
+        'search_tips' => [
+            'Use quotes for exact phrases: "important meeting"',
+            'Combine multiple criteria to refine your search',
+            'Dates should be in YYYY-MM-DD format',
+            'Search is case-insensitive',
+            'Leave fields empty if you don\'t want to filter by that criteria'
+        ]
     ],
     
     'contacts' => [

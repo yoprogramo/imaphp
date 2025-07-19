@@ -287,6 +287,7 @@ try {
         <div class="main-layout">
             <aside class="sidebar">
                 <a href="compose.php" class="btn compose-btn">✉ <?php echo __('navigation.compose'); ?></a>
+                <a href="search.php" class="btn">🔍 <?php echo __('navigation.search'); ?></a>
                 <a href="folders.php" class="btn" style="margin-bottom: 10px;">📁 <?php echo __('folders.title'); ?></a>
                 
                 <h3>Carpetas</h3>
@@ -328,6 +329,9 @@ try {
                         </a>
                         <a href="compose.php" class="btn btn-sm btn-success">
                             ✉ <?php echo __('navigation.compose'); ?>
+                        </a>
+                        <a href="search.php" class="btn btn-sm btn-info">
+                            🔍 <?php echo __('navigation.search'); ?>
                         </a>
                     </div>
                 </div>

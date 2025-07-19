@@ -204,11 +204,52 @@ class I18n {
     }
     
     /**
-     * Obtener nombre del idioma actual
+     * Obtener el nombre del idioma actual
      */
     public function getCurrentLanguageName() {
-        $languages = $this->getAvailableLanguages();
-        return $languages[$this->currentLanguage] ?? $this->currentLanguage;
+        $languageNames = [
+            'es' => 'Español',
+            'en' => 'English', 
+            'de' => 'Deutsch'
+        ];
+        
+        return $languageNames[$this->currentLanguage] ?? $this->currentLanguage;
+    }
+    
+    /**
+     * Obtener array de traducción directamente para manejar arrays anidados
+     * @param string $key Clave de traducción con notación de punto
+     * @return array|null Array de traducciones o null si no existe
+     */
+    public function getTranslationArray($key) {
+        $keys = explode('.', $key);
+        $value = $this->translations;
+        
+        foreach ($keys as $k) {
+            if (isset($value[$k])) {
+                $value = $value[$k];
+            } else {
+                // Si no encontramos la clave, intentar cargar el idioma de respaldo
+                if ($this->currentLanguage !== $this->fallbackLanguage) {
+                    $fallbackFile = __DIR__ . "/../lang/{$this->fallbackLanguage}.php";
+                    if (file_exists($fallbackFile)) {
+                        $fallbackTranslations = include $fallbackFile;
+                        $fallbackValue = $fallbackTranslations;
+                        foreach ($keys as $fk) {
+                            if (isset($fallbackValue[$fk])) {
+                                $fallbackValue = $fallbackValue[$fk];
+                            } else {
+                                return null;
+                            }
+                        }
+                        return is_array($fallbackValue) ? $fallbackValue : null;
+                    }
+                }
+                return null;
+            }
+        }
+        
+        return is_array($value) ? $value : null;
     }
 }
 

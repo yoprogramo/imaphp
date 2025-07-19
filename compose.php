@@ -510,6 +510,7 @@ if ($_POST) {
         <div class="main-layout">
             <aside class="sidebar">
                 <a href="mailbox.php" class="btn">← <?php echo __('navigation.back_to_inbox'); ?></a>
+                <a href="search.php" class="btn">🔍 <?php echo __('navigation.search'); ?></a>
                 
                 <?php if ($isReply || $isReplyAll): ?>
                     <a href="message.php?folder=<?php echo urlencode($currentFolder); ?>&id=<?php echo $replyMessageId; ?>" 

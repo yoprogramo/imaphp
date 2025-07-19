@@ -164,6 +164,8 @@ try {
                     
                     <a href="compose.php" class="btn compose-btn">✉ <?php echo __('navigation.compose'); ?></a>
                     
+                    <a href="search.php" class="btn">🔍 <?php echo __('navigation.search'); ?></a>
+                    
                     <?php if ($message): ?>
                         <div class="reply-buttons">
                             <a href="compose.php?reply=<?php echo $messageId; ?>&folder=<?php echo urlencode($currentFolder); ?>" 

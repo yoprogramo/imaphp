@@ -305,6 +305,7 @@ usort($contacts, function($a, $b) {
                 <div class="btn-group" style="flex-direction: column; width: 100%;">
                     <a href="mailbox.php" class="btn">← <?php echo __('navigation.back_to_inbox'); ?></a>
                     <a href="compose.php" class="btn compose-btn">✉ <?php echo __('navigation.compose'); ?></a>
+                    <a href="search.php" class="btn">🔍 <?php echo __('navigation.search'); ?></a>
                     <a href="profile.php" class="btn">👤 <?php echo __('navigation.profile'); ?></a>
                 </div>
             </aside>

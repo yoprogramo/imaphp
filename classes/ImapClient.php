@@ -768,5 +768,263 @@ class ImapClient {
             return false; // En caso de error, asumir no leído
         }
     }
+    
+    /**
+     * Buscar mensajes usando criterios sencillos
+     * @param string $folder Carpeta donde buscar
+     * @param array $criteria Criterios de búsqueda
+     * @param int $page Página actual
+     * @param int $perPage Mensajes por página
+     * @return array Resultado de la búsqueda
+     */
+    public function searchMessages($folder = 'INBOX', $criteria = [], $page = 1, $perPage = 20) {
+        $this->selectFolder($folder);
+        
+        // Construir criterio de búsqueda IMAP
+        $searchCriteria = $this->buildSearchCriteria($criteria);
+        
+        // Realizar búsqueda
+        $messageNumbers = imap_search($this->connection, $searchCriteria, SE_UID);
+        
+        if (!$messageNumbers) {
+            return [
+                'messages' => [],
+                'total' => 0,
+                'totalPages' => 0,
+                'currentPage' => $page,
+                'searchCriteria' => $searchCriteria
+            ];
+        }
+        
+        // Ordenar por fecha descendente (más recientes primero)
+        rsort($messageNumbers);
+        
+        $total = count($messageNumbers);
+        $totalPages = ceil($total / $perPage);
+        
+        // Paginar resultados
+        $start = ($page - 1) * $perPage;
+        $paginatedIds = array_slice($messageNumbers, $start, $perPage);
+        
+        $messages = [];
+        foreach ($paginatedIds as $uid) {
+            $msgno = imap_msgno($this->connection, $uid);
+            if ($msgno) {
+                $header = imap_headerinfo($this->connection, $msgno);
+                $structure = imap_fetchstructure($this->connection, $msgno);
+                
+                if ($header) {
+                    $from = $this->decodeHeader($header->fromaddress ?? '');
+                    $subject = $this->decodeHeader($header->subject ?? '(Sin asunto)');
+                    $date = date('Y-m-d H:i:s', $header->udate);
+                    
+                    $hasAttachments = false;
+                    if (isset($structure->parts) && count($structure->parts) > 1) {
+                        foreach ($structure->parts as $part) {
+                            if (isset($part->disposition) && 
+                                (strtolower($part->disposition) == 'attachment' || 
+                                 strtolower($part->disposition) == 'inline')) {
+                                $hasAttachments = true;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    $isUnread = !$this->getMessageSeenStatus($msgno);
+                    
+                    $size = isset($header->Size) ? $header->Size : 0;
+                    $sizeFormatted = $this->formatBytes($size);
+                    
+                    $messages[] = [
+                        'id' => $msgno,
+                        'uid' => $uid,
+                        'from' => $from,
+                        'subject' => $subject,
+                        'date' => $date,
+                        'size' => $sizeFormatted,
+                        'has_attachments' => $hasAttachments,
+                        'is_unread' => $isUnread
+                    ];
+                }
+            }
+        }
+        
+        return [
+            'messages' => $messages,
+            'total' => $total,
+            'totalPages' => $totalPages,
+            'currentPage' => $page,
+            'searchCriteria' => $searchCriteria
+        ];
+    }
+    
+    /**
+     * Construir criterio de búsqueda IMAP basado en parámetros sencillos
+     * @param array $criteria Criterios de búsqueda
+     * @return string Criterio IMAP formateado
+     */
+    private function buildSearchCriteria($criteria) {
+        $parts = [];
+        
+        // Texto en cualquier parte del mensaje
+        if (!empty($criteria['text'])) {
+            $parts[] = 'TEXT "' . $this->escapeSearchText($criteria['text']) . '"';
+        }
+        
+        // Asunto
+        if (!empty($criteria['subject'])) {
+            $parts[] = 'SUBJECT "' . $this->escapeSearchText($criteria['subject']) . '"';
+        }
+        
+        // Remitente
+        if (!empty($criteria['from'])) {
+            $parts[] = 'FROM "' . $this->escapeSearchText($criteria['from']) . '"';
+        }
+        
+        // Destinatario
+        if (!empty($criteria['to'])) {
+            $parts[] = 'TO "' . $this->escapeSearchText($criteria['to']) . '"';
+        }
+        
+        // Cuerpo del mensaje
+        if (!empty($criteria['body'])) {
+            $parts[] = 'BODY "' . $this->escapeSearchText($criteria['body']) . '"';
+        }
+        
+        // Estado de lectura
+        if (isset($criteria['read_status'])) {
+            if ($criteria['read_status'] === 'unread') {
+                $parts[] = 'UNSEEN';
+            } elseif ($criteria['read_status'] === 'read') {
+                $parts[] = 'SEEN';
+            }
+        }
+        
+        // Con archivos adjuntos
+        if (isset($criteria['has_attachments']) && $criteria['has_attachments']) {
+            // No hay criterio directo para adjuntos en IMAP, se filtrará después
+        }
+        
+        // Fecha desde
+        if (!empty($criteria['date_from'])) {
+            $date = date('j-M-Y', strtotime($criteria['date_from']));
+            $parts[] = 'SINCE "' . $date . '"';
+        }
+        
+        // Fecha hasta
+        if (!empty($criteria['date_to'])) {
+            $date = date('j-M-Y', strtotime($criteria['date_to']));
+            $parts[] = 'BEFORE "' . $date . '"';
+        }
+        
+        // Tamaño mínimo (aproximado usando LARGER)
+        if (!empty($criteria['size_min'])) {
+            $parts[] = 'LARGER ' . intval($criteria['size_min']);
+        }
+        
+        // Tamaño máximo (aproximado usando SMALLER)
+        if (!empty($criteria['size_max'])) {
+            $parts[] = 'SMALLER ' . intval($criteria['size_max']);
+        }
+        
+        // Si no hay criterios específicos, buscar todos
+        if (empty($parts)) {
+            return 'ALL';
+        }
+        
+        return implode(' ', $parts);
+    }
+    
+    /**
+     * Escapar texto para búsqueda IMAP
+     * @param string $text Texto a escapar
+     * @return string Texto escapado
+     */
+    private function escapeSearchText($text) {
+        // Escapar comillas dobles y caracteres especiales
+        return str_replace('"', '\\"', $text);
+    }
+    
+    /**
+     * Obtener sugerencias de búsqueda basadas en mensajes existentes
+     * @param string $folder Carpeta para obtener sugerencias
+     * @param int $limit Límite de sugerencias
+     * @return array Sugerencias de búsqueda
+     */
+    public function getSearchSuggestions($folder = 'INBOX', $limit = 10) {
+        $this->selectFolder($folder);
+        
+        $totalMessages = imap_num_msg($this->connection);
+        $sampleSize = min($totalMessages, 50); // Muestra de los últimos 50 mensajes
+        
+        $suggestions = [
+            'subjects' => [],
+            'senders' => [],
+            'recipients' => []
+        ];
+        
+        for ($i = $totalMessages; $i > ($totalMessages - $sampleSize) && $i > 0; $i--) {
+            $header = imap_headerinfo($this->connection, $i);
+            
+            if ($header) {
+                // Asuntos comunes
+                if (!empty($header->subject)) {
+                    $subject = $this->decodeHeader($header->subject);
+                    $words = explode(' ', $subject);
+                    foreach ($words as $word) {
+                        $word = trim($word, '.,!?()[]{}');
+                        if (strlen($word) > 3) {
+                            $suggestions['subjects'][$word] = ($suggestions['subjects'][$word] ?? 0) + 1;
+                        }
+                    }
+                }
+                
+                // Remitentes comunes
+                if (!empty($header->fromaddress)) {
+                    $from = $this->decodeHeader($header->fromaddress);
+                    if (preg_match('/<([^>]+)>/', $from, $matches)) {
+                        $email = $matches[1];
+                    } else {
+                        $email = trim($from);
+                    }
+                    if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                        $suggestions['senders'][$email] = ($suggestions['senders'][$email] ?? 0) + 1;
+                    }
+                }
+                
+                // Destinatarios comunes
+                if (!empty($header->toaddress)) {
+                    $to = $this->decodeHeader($header->toaddress);
+                    if (preg_match_all('/<([^>]+)>/', $to, $matches)) {
+                        foreach ($matches[1] as $email) {
+                            if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                                $suggestions['recipients'][$email] = ($suggestions['recipients'][$email] ?? 0) + 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Ordenar por frecuencia y limitar
+        foreach ($suggestions as $type => $items) {
+            arsort($items);
+            $suggestions[$type] = array_slice(array_keys($items), 0, $limit, true);
+        }
+        
+        return $suggestions;
+    }
+    
+    /**
+     * Formatea bytes en un formato legible (B, KB, MB, GB)
+     */
+    private function formatBytes($bytes) {
+        if ($bytes == 0) return '0 B';
+        
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $factor = floor(log($bytes, 1024));
+        
+        return round($bytes / pow(1024, $factor), 2) . ' ' . $units[$factor];
+    }
 }
 ?>

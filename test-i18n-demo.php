@@ -58,6 +58,7 @@
         <p>
             <button><?php echo __('navigation.inbox'); ?></button>
             <button><?php echo __('navigation.compose'); ?></button>
+            <button><?php echo __('navigation.search'); ?></button>
             <button><?php echo __('navigation.folders'); ?></button>
             <button><?php echo __('navigation.contacts'); ?></button>
             <button><?php echo __('navigation.profile'); ?></button>
@@ -89,6 +90,18 @@
             <span style="color: green;">✅ <?php echo __('common.enabled'); ?></span> |
             <span style="color: red;">❌ <?php echo __('common.disabled'); ?></span>
         </p>
+
+        <h4>Búsqueda:</h4>
+        <p>
+            <button><?php echo __('search.search_button'); ?></button>
+            <button><?php echo __('search.clear_button'); ?></button>
+            <button><?php echo __('search.advanced_search'); ?></button>
+        </p>
+        <p>
+            <strong><?php echo __('search.subject_label'); ?></strong> Test<br>
+            <strong><?php echo __('search.from_label'); ?></strong> user@example.com<br>
+            <strong><?php echo __('search.read_status_label'); ?></strong> <?php echo __('search.read_status_unread'); ?><br>
+        </p>
     </div>
 
     <div class="test-section warning">
@@ -108,6 +121,7 @@
         <p>
             <a href="index.php">🔐 <?php echo __('login.title'); ?></a> |
             <a href="mailbox.php">📧 <?php echo __('mailbox.title'); ?></a> |
+            <a href="search.php">🔍 <?php echo __('search.title'); ?></a> |
             <a href="profile.php">👤 <?php echo __('profile.title'); ?></a>
         </p>
     </div>

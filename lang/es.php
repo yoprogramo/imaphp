@@ -64,7 +64,8 @@ return [
         'contacts' => 'Contactos',
         'profile' => 'Perfil',
         'logout' => 'Cerrar Sesión',
-        'back_to_inbox' => 'Volver al buzón'
+        'back_to_inbox' => 'Volver al buzón',
+        'search' => 'Buscar'
     ],
     
         'mailbox' => [
@@ -175,6 +176,46 @@ return [
         'folder_deleted' => 'Carpeta "%s" eliminada correctamente.',
         'error_deleting' => 'Error al eliminar la carpeta',
         'error_connection' => 'Error al conectar con el servidor'
+    ],
+    
+    'search' => [
+        'title' => 'Buscar Mensajes',
+        'search_button' => 'Buscar',
+        'clear_button' => 'Limpiar',
+        'advanced_search' => 'Búsqueda Avanzada',
+        'simple_search' => 'Búsqueda Simple',
+        'search_placeholder' => 'Escriba términos de búsqueda...',
+        'text_label' => 'Buscar en todo el mensaje:',
+        'subject_label' => 'Asunto:',
+        'from_label' => 'Remitente:',
+        'to_label' => 'Destinatario:',
+        'body_label' => 'Cuerpo del mensaje:',
+        'date_from_label' => 'Fecha desde:',
+        'date_to_label' => 'Fecha hasta:',
+        'read_status_label' => 'Estado de lectura:',
+        'read_status_all' => 'Todos',
+        'read_status_read' => 'Leídos',
+        'read_status_unread' => 'No leídos',
+        'has_attachments_label' => 'Con archivos adjuntos',
+        'size_min_label' => 'Tamaño mínimo (bytes):',
+        'size_max_label' => 'Tamaño máximo (bytes):',
+        'folder_label' => 'Buscar en carpeta:',
+        'results_title' => 'Resultados de Búsqueda',
+        'results_count' => 'Se encontraron {{total}} mensajes',
+        'no_results' => 'No se encontraron mensajes que coincidan con los criterios de búsqueda.',
+        'search_criteria' => 'Criterios de búsqueda aplicados:',
+        'suggestions_title' => 'Sugerencias de búsqueda',
+        'popular_subjects' => 'Asuntos populares:',
+        'popular_senders' => 'Remitentes frecuentes:',
+        'popular_recipients' => 'Destinatarios frecuentes:',
+        'search_tips_title' => 'Consejos de búsqueda',
+        'search_tips' => [
+            'Use comillas para buscar frases exactas: "reunión importante"',
+            'Combine múltiples criterios para refinar su búsqueda',
+            'Las fechas deben estar en formato YYYY-MM-DD',
+            'La búsqueda no distingue entre mayúsculas y minúsculas',
+            'Deje campos vacíos si no desea filtrar por ese criterio'
+        ]
     ],
     
     'contacts' => [

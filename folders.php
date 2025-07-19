@@ -119,6 +119,7 @@ try {
             <aside class="sidebar">
                 <a href="mailbox.php" class="btn">← <?php echo __('navigation.back_to_inbox'); ?></a>
                 <a href="compose.php" class="btn compose-btn">✉ <?php echo __('navigation.compose'); ?></a>
+                <a href="search.php" class="btn">🔍 <?php echo __('navigation.search'); ?></a>
                 
                 <h3><?php echo __('navigation.folders'); ?></h3>
                 <ul class="folder-list">

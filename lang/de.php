@@ -64,7 +64,8 @@ return [
         'contacts' => 'Kontakte',
         'profile' => 'Profil',
         'logout' => 'Abmelden',
-        'back_to_inbox' => 'Zurück zum Postfach'
+        'back_to_inbox' => 'Zurück zum Postfach',
+        'search' => 'Suchen'
     ],
     
     'mailbox' => [
@@ -175,6 +176,46 @@ return [
         'folder_deleted' => 'Ordner "%s" erfolgreich gelöscht.',
         'error_deleting' => 'Fehler beim Löschen des Ordners',
         'error_connection' => 'Fehler beim Verbinden mit dem Server'
+    ],
+    
+    'search' => [
+        'title' => 'Nachrichten suchen',
+        'search_button' => 'Suchen',
+        'clear_button' => 'Löschen',
+        'advanced_search' => 'Erweiterte Suche',
+        'simple_search' => 'Einfache Suche',
+        'search_placeholder' => 'Suchbegriffe eingeben...',
+        'text_label' => 'In gesamter Nachricht suchen:',
+        'subject_label' => 'Betreff:',
+        'from_label' => 'Absender:',
+        'to_label' => 'Empfänger:',
+        'body_label' => 'Nachrichtentext:',
+        'date_from_label' => 'Datum von:',
+        'date_to_label' => 'Datum bis:',
+        'read_status_label' => 'Lesestatus:',
+        'read_status_all' => 'Alle',
+        'read_status_read' => 'Gelesen',
+        'read_status_unread' => 'Ungelesen',
+        'has_attachments_label' => 'Mit Anhängen',
+        'size_min_label' => 'Mindestgröße (Bytes):',
+        'size_max_label' => 'Maximalgröße (Bytes):',
+        'folder_label' => 'In Ordner suchen:',
+        'results_title' => 'Suchergebnisse',
+        'results_count' => '{{total}} Nachrichten gefunden',
+        'no_results' => 'Keine Nachrichten gefunden, die den Suchkriterien entsprechen.',
+        'search_criteria' => 'Angewendete Suchkriterien:',
+        'suggestions_title' => 'Suchvorschläge',
+        'popular_subjects' => 'Beliebte Betreffs:',
+        'popular_senders' => 'Häufige Absender:',
+        'popular_recipients' => 'Häufige Empfänger:',
+        'search_tips_title' => 'Suchtipps',
+        'search_tips' => [
+            'Verwenden Sie Anführungszeichen für exakte Phrasen: "wichtige Besprechung"',
+            'Kombinieren Sie mehrere Kriterien zur Verfeinerung Ihrer Suche',
+            'Daten sollten im Format YYYY-MM-DD angegeben werden',
+            'Suche unterscheidet nicht zwischen Groß- und Kleinschreibung',
+            'Lassen Sie Felder leer, wenn Sie nicht nach diesem Kriterium filtern möchten'
+        ]
     ],
     
     'contacts' => [
