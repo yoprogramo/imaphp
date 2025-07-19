@@ -12,6 +12,8 @@ Una aplicación web completa para gestionar correos electrónicos a través de I
 - ✅ **Lectura de mensajes** - Visualización completa con metadatos
 - ✅ **Marcar mensajes** - Leído/No leído desde lista y vista individual
 - ✅ **Eliminación de mensajes** - Borrado seguro con confirmación
+- ✅ **Búsqueda avanzada** - Búsqueda simple y avanzada con criterios IMAP múltiples
+- ✅ **Internacionalización (i18n)** - Soporte completo para Español, English y Deutsch
 - ✅ **Envío SMTP real** - Conexión directa al servidor SMTP (no usa mail() de PHP)
 - ✅ **Responder mensajes** - Respuesta rápida con formato automático
 - ✅ **Soporte TLS/SSL** - Conexiones seguras SMTP
@@ -137,7 +139,25 @@ Esta herramienta te permitirá:
 - **Eliminar carpetas**: Solo carpetas personalizadas (no del sistema)
 - **Navegación rápida**: Acceso directo a cualquier carpeta
 
-### 5. Envío de Correos
+### 5. Búsqueda de Mensajes
+- **Acceso**: Botón "Buscar" en la navegación principal
+- **Búsqueda Simple**: Búsqueda rápida por texto en todo el mensaje
+- **Búsqueda Avanzada**: Criterios múltiples con opciones:
+  - Por contenido (texto, asunto, remitente, destinatario, cuerpo)
+  - Por estado (leído/no leído) 
+  - Por fecha (desde/hasta fechas específicas)
+  - Por tamaño (mayor/menor que tamaño especificado)
+- **Resultados paginados**: Vista organizada con información detallada
+- **Sugerencias dinámicas**: Consejos contextuales según criterios seleccionados
+
+### 6. Configuración de Idioma
+- **Cambio desde login**: Selector de idioma en página de inicio
+- **Cambio desde perfil**: Configuración permanente en preferencias de usuario
+- **Idiomas disponibles**: Español, English, Deutsch
+- **Persistencia**: El idioma se guarda automáticamente
+- **Interfaz completa**: Toda la aplicación traducida incluyendo mensajes de error
+
+### 7. Envío de Correos
 - Completa los campos: Para, Asunto, Mensaje
 - El mensaje se envía en formato texto plano
 - Confirmación visual del envío exitoso
@@ -161,20 +181,29 @@ imaphp/
 ├── 🎨 assets/
 │   └── style.css          # Estilos CSS responsivos
 ├── 🔧 classes/
-│   ├── ImapClient.php     # Cliente IMAP para lectura
-│   └── SmtpClient.php     # Cliente SMTP real (no usa mail())
+│   ├── ImapClient.php     # Cliente IMAP con funciones de búsqueda
+│   ├── SmtpClient.php     # Cliente SMTP real (no usa mail())
+│   ├── I18n.php           # Sistema de internacionalización
+│   └── UserProfile.php    # Gestión de perfiles y preferencias
 ├── ⚙️ config/
 │   └── config.php         # Configuración y carga de .env
+├── 🌍 lang/
+│   ├── es.php             # Traducciones en español
+│   ├── en.php             # Traducciones en inglés
+│   └── de.php             # Traducciones en alemán
 ├── .env                   # Variables de entorno
 ├── docker-compose.yml     # Configuración Docker Compose
 ├── Dockerfile            # Imagen Docker con PHP y IMAP
-├── 🏠 index.php           # Página de login
+├── 🏠 index.php           # Página de login con selector de idioma
 ├── 📮 mailbox.php         # Lista de mensajes
 ├── 📄 message.php         # Vista de mensaje individual
 ├── ✏️ compose.php         # Redactar/responder mensajes
-├── � folders.php         # Gestión de carpetas
+├── 🔍 search.php          # Búsqueda simple y avanzada de mensajes
+├── 📁 folders.php         # Gestión de carpetas
+├── � profile.php         # Configuración de perfil y preferencias
 ├── �🚪 logout.php          # Cerrar sesión
 ├── 🧪 test-smtp.php       # Herramienta de prueba SMTP
+├── 🌍 test-i18n-demo.php  # Demo del sistema de internacionalización
 └── 📚 README.md           # Este archivo
 ```
 
@@ -183,13 +212,18 @@ imaphp/
 ### Backend
 - **PHP 8.2** con extensión IMAP
 - **Cliente SMTP nativo** - Conexión directa sin mail() de PHP
+- **Búsqueda IMAP nativa** - Uso de imap_search con criterios múltiples
+- **Sistema de internacionalización** - Soporte completo i18n con placeholders
+- **Gestión de perfiles de usuario** - Preferencias personalizadas persistentes
 - **Soporte TLS/SSL** para conexiones seguras
 - **Sesiones PHP** para autenticación
-- **Clases orientadas a objetos** para IMAP/SMTP
+- **Clases orientadas a objetos** para IMAP/SMTP/I18n
 - **Manejo de errores** robusto con logging
-- **Paginación** de mensajes
+- **Paginación** de mensajes y resultados de búsqueda
 
 ### Frontend
+- **Interfaz multiidioma** - Español, English, Deutsch
+- **Búsqueda dual mode** - Simple y avanzada con sugerencias dinámicas
 - **CSS Grid y Flexbox** para layouts
 - **Diseño responsive** con media queries
 - **Componentes modulares** (botones, formularios, alertas)
@@ -199,6 +233,7 @@ imaphp/
 ### Seguridad
 - **Validación de entrada** en formularios
 - **Escape de HTML** para prevenir XSS
+- **Sanitización de criterios de búsqueda** IMAP
 - **Autenticación por sesión** 
 - **Validación de emails**
 - **Confirmación de eliminación**
@@ -281,13 +316,14 @@ ports:
 
 - [ ] Soporte para adjuntos en envío
 - [ ] Editor WYSIWYG para mensajes HTML
-- [ ] Búsqueda de mensajes
-- [ ] Filtros y etiquetas
-- [ ] Notificaciones push
-- [ ] Múltiples cuentas
-- [ ] Cifrado de credenciales
-- [ ] API REST
+- [ ] Filtros y etiquetas avanzadas
+- [ ] Notificaciones push de nuevos mensajes
+- [ ] Soporte para múltiples cuentas de correo
+- [ ] Cifrado local de credenciales
+- [ ] API REST para integración externa
 - [ ] Progressive Web App (PWA)
+- [ ] Backup automático de configuraciones
+- [ ] Calendario integrado con invitaciones por email
 
 ## Licencia
 
