@@ -306,16 +306,12 @@ ports:
 
 ## Limitaciones Actuales
 
-- **No soporta adjuntos**: Solo texto plano en envíos
 - **Sin cifrado local**: Las credenciales se almacenan en sesión PHP
 - **Dependiente de IMAP**: Requiere servidor compatible
 - **Sin notificaciones**: No hay alertas de nuevos mensajes
-- **Sin HTML en envíos**: Solo formato texto plano
 
 ## Mejoras Futuras
 
-- [ ] Soporte para adjuntos en envío
-- [ ] Editor WYSIWYG para mensajes HTML
 - [ ] Filtros y etiquetas avanzadas
 - [ ] Notificaciones push de nuevos mensajes
 - [ ] Soporte para múltiples cuentas de correo

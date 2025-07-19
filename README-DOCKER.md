@@ -6,8 +6,6 @@ Este documento explica cómo desplegar el cliente de correo IMAP/PHP usando Dock
 
 ```
 imaphp/
-├── config/          # Configuración estática (montado como solo lectura)
-│   └── config.php
 ├── data/            # Datos dinámicos (montado como volumen persistente)
 │   ├── .gitkeep
 │   ├── servers.json    # Configuración de servidores (se crea automáticamente)
@@ -29,12 +27,6 @@ imaphp/
 - **Contenido**:
   - `profile_*.json` - Perfiles de usuario
   - `servers.json` - Configuración de servidores (se crea automáticamente)
-
-### Directorio `config/`
-- **Propósito**: Configuración estática de la aplicación
-- **Montaje**: `./config:/var/www/html/config:ro` (solo lectura)
-- **Contenido**: 
-  - `config.php` - Configuración principal PHP
 
 ## Despliegue Rápido
 
@@ -69,7 +61,6 @@ docker run -d \
   --name imaphp-client \
   -p 8080:80 \
   -v $(pwd)/data:/var/www/html/data \
-  -v $(pwd)/config:/var/www/html/config:ro \
   imaphp-client
 
 # Ver logs
@@ -112,20 +103,6 @@ rm -f data/profile_*.json
 
 # Mantener solo el .gitkeep
 find data/ -type f ! -name '.gitkeep' -delete
-```
-
-## Monitoreo
-
-### Healthcheck
-
-El contenedor incluye un healthcheck que verifica:
-- Disponibilidad del servidor web
-- Respuesta de la aplicación PHP
-
-```bash
-# Ver estado del healthcheck
-docker-compose ps
-docker inspect imaphp-client | grep -A 10 Health
 ```
 
 ### Logs
