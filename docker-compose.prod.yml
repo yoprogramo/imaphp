@@ -5,6 +5,7 @@ services:
     build: 
       context: .
       dockerfile: Dockerfile
+    image: yoprogramo/imaphp:${VERSION}
     ports:
       - "80:80"
     environment:
