@@ -1,0 +1,103 @@
+{
+    "default_server": "default",
+    "servers": {
+        "default": {
+            "name": "Servidor Principal",
+            "description": "Configuración por defecto desde variables de entorno",
+            "imap": {
+                "server": null,
+                "port": null,
+                "ssl": null
+            },
+            "smtp": {
+                "server": null,
+                "port": null,
+                "secure": null
+            }
+        },
+        "undominio.org": {
+            "name": "undominio.org",
+            "description": "Servidor de correo de undominio.org",
+            "imap": {
+                "server": "mail.undominio.org",
+                "port": 993,
+                "ssl": true
+            },
+            "smtp": {
+                "server": "mail.undominio.org",
+                "port": 587,
+                "secure": "tls"
+            }
+        },
+        "gmail": {
+            "name": "Gmail",
+            "description": "Configuración para cuentas de Gmail",
+            "imap": {
+                "server": "imap.gmail.com",
+                "port": 993,
+                "ssl": true
+            },
+            "smtp": {
+                "server": "smtp.gmail.com",
+                "port": 587,
+                "secure": "tls"
+            }
+        },
+        "outlook": {
+            "name": "Outlook\/Hotmail",
+            "description": "Configuración para cuentas de Microsoft",
+            "imap": {
+                "server": "outlook.office365.com",
+                "port": 993,
+                "ssl": true
+            },
+            "smtp": {
+                "server": "smtp-mail.outlook.com",
+                "port": 587,
+                "secure": "tls"
+            }
+        },
+        "yahoo": {
+            "name": "Yahoo Mail",
+            "description": "Configuración para cuentas de Yahoo",
+            "imap": {
+                "server": "imap.mail.yahoo.com",
+                "port": 993,
+                "ssl": true
+            },
+            "smtp": {
+                "server": "smtp.mail.yahoo.com",
+                "port": 587,
+                "secure": "tls"
+            }
+        },
+        "custom": {
+            "name": "Servidor Personalizado",
+            "description": "Configuración personalizable",
+            "imap": {
+                "server": "mail.ejemplo.com",
+                "port": 993,
+                "ssl": true
+            },
+            "smtp": {
+                "server": "mail.ejemplo.com",
+                "port": 587,
+                "secure": "tls"
+            }
+        },
+        "biblioetecanet": {
+            "name": "mail.biblioeteca.net",
+            "description": "mail.biblioeteca.net",
+            "imap": {
+                "server": "mail.biblioeteca.net",
+                "port": 993,
+                "ssl": true
+            },
+            "smtp": {
+                "server": "mail.biblioeteca.net",
+                "port": 587,
+                "secure": "tls"
+            }
+        }
+    }
+}

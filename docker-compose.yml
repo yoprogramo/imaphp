@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  imap-client:
+    image: php:8.2-apache
+    ports:
+      - "8000:80"
+    environment:
+      - IMAP_SERVER=${IMAP_SERVER:-mail.undominio.org}
+      - IMAP_PORT=${IMAP_PORT:-993}
+      - IMAP_SSL=${IMAP_SSL:-true}
+      - SMTP_SERVER=${SMTP_SERVER:-mail.undominio.org}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_SECURE=${SMTP_SECURE:-tls}
+      # Variables de desarrollo
+      - PHP_DISPLAY_ERRORS=On
+      - PHP_ERROR_REPORTING=E_ALL
+    volumes:
+      - .:/var/www/html
+      # Montar directorio de logs para debugging
+      - ./logs:/var/log/apache2
+    working_dir: /var/www/html
+    # Instalar extensiones al inicio (solo la primera vez)
+    command: >
+      bash -c "
+      if [ ! -f /usr/local/lib/php/extensions/*/imap.so ]; then
+        echo '📦 Instalando extensiones PHP...'
+        apt-get update && 
+        apt-get install -y libc-client-dev libkrb5-dev libssl-dev && 
+        docker-php-ext-configure imap --with-kerberos --with-imap-ssl && 
+        docker-php-ext-install imap
+      fi &&
+      echo '⚙️ Configurando Apache...' &&
+      a2enmod rewrite && 
+      chown -R www-data:www-data /var/www/html && 
+      chmod -R 755 /var/www/html && 
+      echo '🚀 Iniciando servidor Apache...' &&
+      apache2-foreground
+      "
+    restart: unless-stopped
+    # Configuración de desarrollo con hot reload
+    labels:
+      - "dev.mode=true"
+      - "dev.hot-reload=enabled"
+    
+    # Healthcheck para verificar funcionamiento
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
