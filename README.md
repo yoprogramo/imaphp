@@ -323,7 +323,7 @@ ports:
 
 ## Licencia
 
-Proyecto de código abierto para fines educativos y de desarrollo.
+Proyecto de código abierto con licencia Apache 2.0
 
 ## Soporte
 
